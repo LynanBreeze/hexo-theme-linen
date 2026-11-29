@@ -279,10 +279,10 @@ function buildPlaceholderTag(href, customTitle, customDesc) {
 }
 
 function replaceSharedLinkInTextSegment(segment) {
-  // Match ![$card](/path) or ![$card | Title | Desc](/path "Title | Desc")
+  // Match [$card](/path) or [$card | Title | Desc](/path "Title | Desc")
   // (also accepts $shared / $shared-link as aliases) while skipping inline code spans (`...`).
   const tokenRe =
-    /(`+)[\s\S]*?\1|!\[\s*\$(?:card|shared(?:-link)?)(?:\s*\|([^\]]*))?\s*\]\(\s*(?:<([^>\n]+)>|([^\s)\n]+))(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)/gi;
+    /(`+)[\s\S]*?\1|\[\s*\$(?:card|shared(?:-link)?)(?:\s*\|([^\]]*))?\s*\]\(\s*(?:<([^>\n]+)>|([^\s)\n]+))(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)/gi;
 
   return segment.replace(
     tokenRe,
