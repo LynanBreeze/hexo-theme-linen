@@ -32,7 +32,7 @@
       <% if (coverImg) { %>
       <div class="cover-img">
         <% if (index === 0) { %>
-        <img no-lazy src="<%=url_for(coverImg)%>" alt="" fetchpriority="high" />
+        <img src="<%=url_for(coverImg)%>" alt="" fetchpriority="high" />
         <% } else { %>
         <img src="<%=url_for(coverImg)%>" alt="" loading="lazy" />
         <% } %>
