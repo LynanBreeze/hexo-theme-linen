@@ -190,6 +190,10 @@
           .entry-body img, .entry-body video { max-width: 100%; height: auto; border-radius: 4px; }
           .entry-body pre {
             overflow-x: auto;
+            max-width: 100%;
+            white-space: pre;
+            overflow-wrap: normal;
+            word-break: normal;
             padding: 12px 14px;
             border-radius: 6px;
             background-color: var(--surface);
@@ -197,6 +201,20 @@
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 13.5px;
             line-height: 1.55;
+          }
+          .entry-body pre code {
+            white-space: pre;
+            overflow-wrap: normal;
+            word-break: normal;
+          }
+          .entry-body figure.highlight {
+            margin: 1em 0;
+            overflow-x: auto;
+            max-width: 100%;
+          }
+          .entry-body figure.highlight table {
+            width: auto;
+            margin: 0;
           }
           .entry-body blockquote {
             margin: 1em 0;
