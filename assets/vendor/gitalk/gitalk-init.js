@@ -168,6 +168,29 @@
     if (gitalkContainer) {
       observer.observe(gitalkContainer);
     }
+
+    // Also load once the reader has scrolled past 1.5 viewports, even if
+    // the #gitalk-initiator sentinel (inserted after the 3rd h2) has not
+    // come into view yet, e.g. when sections between headings are long.
+    // loadGitalk() is guarded by `window.$gitalkInitiated`, so this can
+    // never double-load.
+    var onScroll = function () {
+      var viewportHeight =
+        window.innerHeight || document.documentElement.clientHeight || 0;
+      var scrollY =
+        window.scrollY ||
+        window.pageYOffset ||
+        (document.documentElement && document.documentElement.scrollTop) ||
+        0;
+      if (viewportHeight > 0 && scrollY > viewportHeight * 1.5) {
+        loadGitalk();
+        window.removeEventListener("scroll", onScroll);
+        observer.disconnect();
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    // The page may already be past 1.5 viewports on load (restored scroll, anchor).
+    onScroll();
   }
 
   if (document.readyState === "loading") {
