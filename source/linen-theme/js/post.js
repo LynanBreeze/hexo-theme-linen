@@ -157,9 +157,18 @@
     window.addEventListener("hashchange", function () {
       highlightAnchor(location.hash);
     });
-    // Clicking a footnote anchor or backref pointing to the current hash does not
-    // fire hashchange; re-trigger the highlight so repeated jumps still flash.
+    // Handle footnote anchor and backref clicks in JS without updating location.hash.
     document.addEventListener("click", function (e) {
+      if (
+        e.defaultPrevented ||
+        (typeof e.button === "number" && e.button !== 0) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
       var link =
         e.target && typeof e.target.closest === "function"
           ? e.target.closest(
@@ -168,16 +177,20 @@
           : null;
       if (!link) return;
       var href = link.getAttribute("href");
-      if (!href) return;
-      var currentHash = location.hash;
-      var targetHash = href;
+      if (!href || href.length < 2) return;
+      var id = href.slice(1);
       try {
-        currentHash = decodeURIComponent(currentHash);
-        targetHash = decodeURIComponent(targetHash);
+        id = decodeURIComponent(id);
       } catch (err) {}
-      if (currentHash === targetHash) {
-        highlightAnchor(href);
+      var target = document.getElementById(id);
+      if (!target) return;
+      if (typeof e.preventDefault === "function") {
+        e.preventDefault();
       }
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView();
+      }
+      highlightAnchor(href);
     });
   }
 
@@ -375,10 +388,14 @@
           return;
         } catch (error) {}
       } else if (hasClass(target, "placeholder")) {
+        if (typeof e.preventDefault === "function") {
         e.preventDefault();
+      }
         return;
       } else if (tocLink) {
+        if (typeof e.preventDefault === "function") {
         e.preventDefault();
+      }
         var targetId = tocLink.dataset.id;
         var anchor = document.getElementById(targetId);
         if (tocElement?.classList?.contains("visible")) {

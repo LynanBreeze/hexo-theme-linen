@@ -8,20 +8,6 @@
   background-repeat: no-repeat;
   background-color: $bg;
   background-position: center;
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    width: 1px;
-    height: 100%;
-    left: -1px;
-    top: 0;
-    background-color: $bg;
-  }
-  &::after {
-    left: unset;
-    right: -1px;
-  }
   .post-cover-img-placeholder,
   .series-cover-img-placeholder {
     content: "";
