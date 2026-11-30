@@ -1649,18 +1649,6 @@
   }
 }
 
-@keyframes anchorFlash {
-  0% {
-    background-color: var(--linen-accent-soft-strong, rgba(168, 69, 46, 0.14));
-  }
-  45% {
-    background-color: var(--linen-accent-soft-strong, rgba(168, 69, 46, 0.14));
-  }
-  100% {
-    background-color: transparent;
-  }
-}
-
 @keyframes footnoteContextFlash {
   0% {
     background-color: var(--linen-accent-soft, rgba(168, 69, 46, 0.08));
@@ -1701,11 +1689,6 @@
     transform: scale(1);
     box-shadow: 0 0 0 0 transparent;
   }
-}
-
-.anchor-highlight {
-  border-radius: 3px;
-  animation: anchorFlash 2200ms $easeOut;
 }
 
 .footnote-context-highlight {

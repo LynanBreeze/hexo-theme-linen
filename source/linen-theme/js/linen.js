@@ -479,10 +479,89 @@
     }
   }
 
+  function highlightAnchor(hash, highlightClass) {
+    highlightClass = highlightClass || "anchor-highlight";
+    if (!hash) return;
+    var id = hash.replace(/^#/, "");
+    try {
+      id = decodeURIComponent(id);
+    } catch (e) {}
+    var el = document.getElementById(id);
+    if (!el) return;
+
+    function triggerHighlight() {
+      el.classList.remove(highlightClass);
+      void el.offsetWidth;
+      el.classList.add(highlightClass);
+
+      if (
+        el.classList.contains("footnote-anchor-wrap") &&
+        typeof el.closest === "function"
+      ) {
+        var contextBlock = el.closest(
+          "p, li, blockquote, dd, td, th, figcaption",
+        );
+        if (contextBlock) {
+          contextBlock.classList.remove("footnote-context-highlight");
+          void contextBlock.offsetWidth;
+          contextBlock.classList.add("footnote-context-highlight");
+        }
+      }
+    }
+
+    var rect =
+      typeof el.getBoundingClientRect === "function"
+        ? el.getBoundingClientRect()
+        : null;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    var inViewport = !rect || !vh || (rect.bottom > 0 && rect.top < vh);
+
+    if (inViewport || typeof IntersectionObserver !== "function") {
+      triggerHighlight();
+      return;
+    }
+
+    var triggered = false;
+    var observer = null;
+    var fallbackTimer = null;
+
+    var fire = function () {
+      if (triggered) return;
+      triggered = true;
+      if (observer) observer.disconnect();
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      triggerHighlight();
+    };
+
+    observer = new IntersectionObserver(
+      function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) {
+            setTimeout(fire, 120);
+            return;
+          }
+        }
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(el);
+    fallbackTimer = setTimeout(fire, 900);
+  }
+
+  function initAnchorHighlighter() {
+    if (location.hash) {
+      highlightAnchor(location.hash);
+    }
+    window.addEventListener("hashchange", function () {
+      highlightAnchor(location.hash);
+    });
+  }
+
   function initSite() {
     initThemeToggle();
     initMaskScrollLock();
     initCopyrightPopover();
+    initAnchorHighlighter();
   }
 
   if (document.readyState === "loading") {
