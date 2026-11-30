@@ -179,13 +179,14 @@
             color: var(--ink-subtle);
           }
           .entry-body {
-            padding: 18px 20px 20px;
+            padding: 20px;
             font-family: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", Georgia, serif;
             font-size: 16px;
             line-height: 1.82;
             color: var(--ink);
             overflow-wrap: break-word;
           }
+          .entry-body > :first-child { margin-top: 0; }
           .entry-body img, .entry-body video { max-width: 100%; height: auto; border-radius: 4px; }
           .entry-body pre {
             overflow-x: auto;
@@ -365,6 +366,24 @@
             <span>Powered by <a href="https://hexo.io/" target="_blank" rel="noopener noreferrer">Hexo</a> &amp; <a href="https://github.com/LynanBreeze/hexo-theme-linen" target="_blank" rel="noopener noreferrer">Linen</a></span>
           </footer>
         </main>
+        <script>
+          (function () {
+            var fmt = new Intl.DateTimeFormat("zh-CN", {
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit"
+            });
+            document.querySelectorAll(".entry-date").forEach(function (el) {
+              var raw = (el.textContent || "").trim();
+              if (!raw) return;
+              var d = new Date(raw);
+              if (isNaN(d.getTime())) return;
+              el.setAttribute("datetime", d.toISOString());
+              el.setAttribute("title", raw);
+              el.textContent = fmt.format(d);
+            });
+          })();
+        </script>
       </body>
     </html>
   </xsl:template>
