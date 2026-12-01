@@ -240,5 +240,14 @@ describe("PhotoSwipe EXIF Parser & Info Panel", () => {
     );
     assert.ok(pswpCss.includes(".pswp__button--info-button"));
     assert.ok(pswpCss.includes(".pswp__info-panel"));
+
+    const captionCss = fs.readFileSync(
+      path.join(
+        ROOT_DIR,
+        "assets/vendor/photoswipe/photoswipe-dynamic-caption-plugin.css",
+      ),
+      "utf8",
+    );
+    assert.ok(captionCss.includes(".pswp.pswp--info-open .pswp__custom-caption"));
   });
 });

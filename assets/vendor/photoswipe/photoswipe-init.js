@@ -1094,12 +1094,38 @@ let infoPanelEl = null;
 let infoButtonEl = null;
 let infoRequestToken = 0;
 let infoLoadingTimer = null;
+let infoOpenRafId = null;
+let infoOpenAnimEndAt = 0;
+let infoAnimWaitTimer = null;
+const INFO_PANEL_TRANSITION_MS = 180;
 
 const clearInfoLoadingTimer = () => {
   if (infoLoadingTimer) {
     clearTimeout(infoLoadingTimer);
     infoLoadingTimer = null;
   }
+};
+
+const clearInfoOpenTimers = () => {
+  clearInfoLoadingTimer();
+  if (infoOpenRafId) {
+    cancelAnimationFrame(infoOpenRafId);
+    infoOpenRafId = null;
+  }
+  if (infoAnimWaitTimer) {
+    clearTimeout(infoAnimWaitTimer);
+    infoAnimWaitTimer = null;
+  }
+};
+
+const prewarmCurrentSlideExif = () => {
+  const ctx = getCurrentSlideInfoContext();
+  if (!ctx.src) return;
+  loadExifParser().then((parser) => {
+    if (parser && typeof parser.fetchImageExif === "function") {
+      parser.fetchImageExif(ctx.src);
+    }
+  });
 };
 
 const getCurrentSlideInfoContext = () => {
@@ -1316,6 +1342,10 @@ const syncInfoPanelUI = () => {
 const refreshInfoPanel = async () => {
   if (!isInfoPanelOpen || !infoPanelEl) return;
   clearInfoLoadingTimer();
+  if (infoAnimWaitTimer) {
+    clearTimeout(infoAnimWaitTimer);
+    infoAnimWaitTimer = null;
+  }
   const token = ++infoRequestToken;
   const ctx = getCurrentSlideInfoContext();
   const hasSrc = Boolean(ctx.src);
@@ -1345,12 +1375,15 @@ const refreshInfoPanel = async () => {
     infoPanelEl.innerHTML = buildInfoPanelHtml(ctx, null, false);
   }
 
+  const remainingAnimMs = Math.max(0, infoOpenAnimEndAt - performance.now());
+  const loadingDelay = Math.max(120, remainingAnimMs + 30);
+
   infoLoadingTimer = setTimeout(() => {
     infoLoadingTimer = null;
     if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
     const currentCtx = getCurrentSlideInfoContext();
     infoPanelEl.innerHTML = buildInfoPanelHtml(currentCtx, null, true);
-  }, 120);
+  }, loadingDelay);
 
   const parser = await loadExifParser();
   if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
@@ -1361,21 +1394,52 @@ const refreshInfoPanel = async () => {
   if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
 
   clearInfoLoadingTimer();
-  // Re-read context in case naturalWidth/Height finished loading in the meantime.
-  const latestCtx = getCurrentSlideInfoContext();
-  infoPanelEl.innerHTML = buildInfoPanelHtml(latestCtx, parsed, false);
+
+  const applyParsedResult = () => {
+    if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
+    // Re-read context in case naturalWidth/Height finished loading in the meantime.
+    const latestCtx = getCurrentSlideInfoContext();
+    infoPanelEl.innerHTML = buildInfoPanelHtml(latestCtx, parsed, false);
+  };
+
+  // Avoid mutating innerHTML / causing layout reflow mid-open-transition.
+  const waitMs = infoOpenAnimEndAt - performance.now();
+  if (waitMs > 0) {
+    infoAnimWaitTimer = setTimeout(() => {
+      infoAnimWaitTimer = null;
+      applyParsedResult();
+    }, waitMs);
+  } else {
+    applyParsedResult();
+  }
 };
 
 const setInfoPanelOpen = (open) => {
   const nextState = Boolean(open);
   if (isInfoPanelOpen === nextState) return;
   isInfoPanelOpen = nextState;
-  syncInfoPanelUI();
+
   if (isInfoPanelOpen) {
+    const wasEmpty = Boolean(infoPanelEl && !infoPanelEl.innerHTML);
+    infoOpenAnimEndAt =
+      performance.now() + INFO_PANEL_TRANSITION_MS + (wasEmpty ? 32 : 16);
+    // Populate panel content before adding `.is-open` so the initial open
+    // transition animates an already laid-out box rather than an empty node.
     refreshInfoPanel();
+    if (wasEmpty && infoPanelEl) {
+      infoOpenRafId = requestAnimationFrame(() => {
+        infoOpenRafId = null;
+        if (!isInfoPanelOpen) return;
+        syncInfoPanelUI();
+      });
+    } else {
+      syncInfoPanelUI();
+    }
   } else {
-    clearInfoLoadingTimer();
+    clearInfoOpenTimers();
+    infoOpenAnimEndAt = 0;
     infoRequestToken++;
+    syncInfoPanelUI();
   }
 };
 
@@ -1393,6 +1457,12 @@ lightbox.on("uiRegister", function () {
     onInit: (el) => {
       infoButtonEl = el;
       el.setAttribute("aria-expanded", "false");
+      el.addEventListener("pointerenter", prewarmCurrentSlideExif, {
+        passive: true,
+      });
+      el.addEventListener("focus", prewarmCurrentSlideExif, {
+        passive: true,
+      });
     },
     onClick: () => {
       setInfoPanelOpen(!isInfoPanelOpen);
@@ -1507,7 +1577,8 @@ lightbox.on("closingAnimationEnd", () => {
 });
 
 lightbox.on("destroy", () => {
-  clearInfoLoadingTimer();
+  clearInfoOpenTimers();
+  infoOpenAnimEndAt = 0;
   isInfoPanelOpen = false;
   infoPanelEl = null;
   infoButtonEl = null;

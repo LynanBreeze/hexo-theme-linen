@@ -819,6 +819,8 @@ img.pswp__img--placeholder {
     transform 180ms var(--linen-ease, cubic-bezier(0.22, 1, 0.36, 1)),
     visibility 0s linear 180ms;
   overflow: hidden;
+  contain: layout style;
+  will-change: opacity, transform;
   -webkit-user-select: text;
   user-select: text;
 }

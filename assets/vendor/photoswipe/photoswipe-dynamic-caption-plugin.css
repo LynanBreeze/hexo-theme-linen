@@ -273,6 +273,15 @@
     display: none;
   }
 }
+
+.pswp.pswp--info-open .pswp__custom-caption {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms var(--linen-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    visibility 0s linear 180ms;
+}
 @supports (padding-bottom: constant(safe-area-inset-bottom)) or
   (padding-bottom: env(safe-area-inset-bottom)) {
   .pswp__custom-caption:not(.mobile) {
