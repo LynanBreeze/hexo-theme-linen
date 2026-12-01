@@ -67,9 +67,30 @@
     <% } %>
   </div>
   <% if (page.ageWarning && page.date && !date(page.date).startsWith('1970')) {
-    const isAlreadyAged = (Date.now() - new Date(page.date).getTime()) > 180 * 1000 * 60 * 60 * 24;
+    const postTimestamp = new Date(page.date).getTime();
+    const buildDiffDays = Number.isFinite(postTimestamp) ? Math.floor((Date.now() - postTimestamp) / 86400000) : 0;
+    const isAlreadyAged = buildDiffDays > 180;
+    const ageNoticeHtml = isAlreadyAged
+      ? String(__('common.age_notice')).replace(/(<span\b[^>]*class=['"][^'"]*\bdays-value\b[^'"]*['"][^>]*>)(<\/span>)/i, `$1${buildDiffDays}$2`)
+      : __('common.age_notice');
   %>
-    <div id="post-age-warning"<%- isAlreadyAged ? '' : ' style="display: none;"' %>><%-__('common.age_notice')%></div>
+    <div id="post-age-warning"<%- isAlreadyAged ? '' : ' style="display: none;"' %>><%-ageNoticeHtml%></div>
+    <% if (Number.isFinite(postTimestamp)) { %>
+    <script>
+      (function () {
+        var el = document.getElementById('post-age-warning');
+        if (!el) return;
+        var d = Math.floor((Date.now() - <%= postTimestamp %>) / 86400000);
+        if (d > 180) {
+          var s = el.querySelector('.days-value');
+          if (s) s.textContent = d;
+          el.style.display = '';
+        } else {
+          el.style.display = 'none';
+        }
+      })();
+    </script>
+    <% } %>
   <% } %>
   <div id="page-content"><%- renderTravelRoutes(page.content, page) %></div>
   <div id="page-content-end"></div>

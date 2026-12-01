@@ -480,31 +480,6 @@
     }
   }
 
-  function initAgeWarning() {
-    var ageWarningElement = document.getElementById("post-age-warning");
-    if (!ageWarningElement) return;
-    var dateElement = document.querySelector("#post .post-meta .date");
-    var dateStr = dateElement ? dateElement.getAttribute("datetime") : null;
-    if (!dateStr) return;
-
-    var postDate = new Date(dateStr);
-    if (isNaN(postDate.getTime())) return;
-    var now = new Date();
-
-    var diffTime = now - postDate;
-    var diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    if (diffDays && diffDays > 180) {
-      var daysSpan = ageWarningElement.querySelector(".days-value");
-      if (daysSpan) {
-        daysSpan.innerText = diffDays;
-      }
-      ageWarningElement.style.display = "";
-    } else {
-      ageWarningElement.style.display = "none";
-    }
-    return diffDays;
-  }
-
   function initFootnotePopover() {
     var footnoteAnchors = Array.prototype.slice.call(
       document.querySelectorAll(
@@ -1069,7 +1044,6 @@
     bindPostClick();
     initAnchorHighlighter();
     initImageGridSwitchers();
-    initAgeWarning();
     initFootnotePopover();
   }
 

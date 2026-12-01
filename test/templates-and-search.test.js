@@ -386,17 +386,12 @@ describe("Template Bugfixes & Refactors", () => {
     assert.ok(hiddenHtml.includes('href="https://beian.miit.gov.cn/"'));
   });
 
-  it("post.ejs emits ageWarning DOM for runtime evaluation and layout.ejs defers theme scripts", () => {
+  it("post.ejs prefills ageWarning days at build time and updates synchronously via inline script while layout.ejs defers theme scripts", () => {
+    const vm = require("vm");
+    const noticeTemplate =
+      "This post was created <span class='days-value'></span> days ago.";
     const recentDate = new Date();
-    const postHtml = renderTemplate("layout/post.ejs", {
-      page: {
-        title: "Fresh Post",
-        date: recentDate,
-        ageWarning: true,
-        content: "<p>Hi</p>",
-        tags: [],
-        path: "2026/fresh/",
-      },
+    const baseLocals = {
       config: { language: "en" },
       theme: { version: "1.0.63", photoswipe: { useMsrcPlaceholder: true } },
       site: { posts: [] },
@@ -407,9 +402,60 @@ describe("Template Bugfixes & Refactors", () => {
       url_for: makeUrlFor("/"),
       date: () => "2026-11-27",
       partial: () => "",
-      __: (k) => k,
+      __: (k) => (k === "common.age_notice" ? noticeTemplate : k),
+    };
+
+    const freshHtml = renderTemplate("layout/post.ejs", {
+      ...baseLocals,
+      page: {
+        title: "Fresh Post",
+        date: recentDate,
+        ageWarning: true,
+        content: "<p>Hi</p>",
+        tags: [],
+        path: "2026/fresh/",
+      },
     });
-    assert.ok(postHtml.includes('id="post-age-warning" style="display: none;"'));
+    assert.ok(freshHtml.includes('id="post-age-warning" style="display: none;"'));
+    assert.ok(freshHtml.includes("<span class='days-value'></span>"));
+    assert.ok(freshHtml.includes(String(recentDate.getTime())));
+
+    const agedDays = 206;
+    const agedDate = new Date(Date.now() - agedDays * 86400000 - 3600000);
+    const agedHtml = renderTemplate("layout/post.ejs", {
+      ...baseLocals,
+      page: {
+        title: "Aged Post",
+        date: agedDate,
+        ageWarning: true,
+        content: "<p>Hi</p>",
+        tags: [],
+        path: "2026/aged/",
+      },
+    });
+    assert.ok(agedHtml.includes('<div id="post-age-warning">'));
+    assert.ok(agedHtml.includes(`<span class='days-value'>${agedDays}</span>`));
+
+    const scriptMatch = agedHtml.match(
+      /<div id="post-age-warning"[^>]*>[\s\S]*?<\/div>\s*<script>([\s\S]*?)<\/script>/,
+    );
+    assert.ok(scriptMatch, "post.ejs should emit inline script right after #post-age-warning");
+
+    const daysSpan = { textContent: String(agedDays) };
+    const warningEl = {
+      style: { display: "" },
+      querySelector: (sel) => (sel === ".days-value" ? daysSpan : null),
+    };
+    const futureNow = agedDate.getTime() + 220 * 86400000 + 1000;
+    vm.runInNewContext(scriptMatch[1], {
+      document: {
+        getElementById: (id) => (id === "post-age-warning" ? warningEl : null),
+      },
+      Date: { now: () => futureNow },
+      Math,
+    });
+    assert.equal(daysSpan.textContent, 220);
+    assert.equal(warningEl.style.display, "");
 
     const layoutSource = fs.readFileSync(
       path.join(ROOT_DIR, "layout/layout.ejs"),

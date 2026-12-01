@@ -48,9 +48,6 @@
 #page-donates {
   display: none;
 }
-#post-age-warning {
-  display: none;
-}
 #toc .toc-item-wrap:not(.active) {
   opacity: unset;
   transition: unset;
