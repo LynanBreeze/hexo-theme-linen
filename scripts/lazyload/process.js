@@ -56,19 +56,19 @@ function getLivePhotoInfo(src = "", style = "") {
   try {
     const livePhotoUrl = new URL(src, "https://example.invalid");
     const picUrl = livePhotoUrl.searchParams.get("picUrl") || livePhotoUrl.searchParams.get("photoSrc");
+    if (!picUrl) {
+      return null;
+    }
+
     const aspectRatio = /aspect-ratio\s*:\s*([^;]+)/i.exec(style)?.[1]?.trim() || "";
     const [width, height] = aspectRatio.includes("/")
       ? aspectRatio.split("/").map((value) => Number(value.trim()))
       : [Number(aspectRatio) || 16, 1];
 
-    if (!picUrl || !width || !height) {
-      return null;
-    }
-
     return {
       picUrl,
-      width,
-      height
+      width: Number.isFinite(width) && width > 0 ? width : 0,
+      height: Number.isFinite(height) && height > 0 ? height : 0
     };
   } catch (error) {
     return null;
@@ -395,7 +395,10 @@ function lazyProcess(htmlContent) {
         return str;
       }
       const rawAttrs = getElemAttributes(str);
-      const livePhotoInfo = enableGallery ? getLivePhotoInfo(src, rawAttrs.style || "") : null;
+      const livePhotoInfo = getLivePhotoInfo(src, rawAttrs.style || "");
+      const enableLivePhotoGallery = Boolean(
+        enableGallery && livePhotoInfo && livePhotoInfo.width && livePhotoInfo.height
+      );
       const formatedAttributes = formatAttributes(
         str,
         livePhotoInfo ? livePhotoInfo.picUrl : "",
@@ -403,6 +406,7 @@ function lazyProcess(htmlContent) {
         language
       );
       const wrapStyle = formatedAttributes.style;
+      const widthStyle = getInlineWidthStyle(wrapStyle || "");
       let placeholerStyle = "";
       if (formatedAttributes.paddingBottom || formatedAttributes.placeholderImage) {
         placeholerStyle = `style="${
@@ -423,7 +427,9 @@ function lazyProcess(htmlContent) {
           : ""
       );
 
-      const livePhotoThumbId = livePhotoInfo ? `live-photo-thumb-${livePhotoThumbIndex++}` : "";
+      const livePhotoThumbId = enableLivePhotoGallery
+        ? `live-photo-thumb-${livePhotoThumbIndex++}`
+        : "";
       const livePhotoExifAttr = formatedAttributes.exif
         ? ` data-pswp-exif="${escapeAttribute(formatedAttributes.exif)}"`
         : "";
@@ -433,7 +439,7 @@ function lazyProcess(htmlContent) {
       const livePhotoCaptionHtml = formatedAttributes.caption
         ? `<span class="pswp-caption-content">${formatedAttributes.caption}</span>`
         : "";
-      const livePhotoGalleryItem = livePhotoInfo
+      const livePhotoGalleryItem = enableLivePhotoGallery
         ? `<a class="gallery-item live-photo-gallery-item" href="${escapeAttribute(
             livePhotoInfo.picUrl
           )}" data-pswp-width="${livePhotoInfo.width}" data-pswp-height="${
@@ -447,11 +453,23 @@ function lazyProcess(htmlContent) {
         ? ` data-blurhash="${escapeAttribute(formatedAttributes.blurhash)}"`
         : "";
 
+      const escapedPicUrl = livePhotoInfo ? escapeAttribute(livePhotoInfo.picUrl) : "";
+      const escapedAlt = escapeAttribute(formatedAttributes.alt || "");
+      const noscriptFallback = livePhotoInfo
+        ? formatedAttributes.isLink
+          ? `<a class="gallery-item" href="${escapedPicUrl}" target="_blank" rel="noopener"${
+              widthStyle ? ` ${widthStyle}` : ""
+            }><img src="${escapedPicUrl}" alt="${escapedAlt}" /></a>`
+          : `<img src="${escapedPicUrl}" alt="${escapedAlt}"${
+              widthStyle ? ` ${widthStyle}` : ""
+            } />`
+        : "[This iframe content needs to be loaded by JavaScript.]";
+
       return `<span class="lazyload-outer-wrap" style="width: 100%;">${livePhotoGalleryItem}<span class="lazyload-wrap" data-content="${encodeURIComponent(
         formatedStr
       )}"${blurhashAttr} ${livePhotoThumbId ? `id="${livePhotoThumbId}"` : ""} ${
         wrapStyle ? `style="${wrapStyle}"` : ""
-      }><span class="placeholder" ${placeholerStyle}></span></span><noscript>[This iframe content needs to be loaded by JavaScript.]</noscript></span>`;
+      }><span class="placeholder" ${placeholerStyle}></span></span><noscript>${noscriptFallback}</noscript></span>`;
     })
     .replace(/<video([\s\S]*?)src="(.*?)"([\s\S]*?)(>|<\/video>)/gi, function (str) {
       if (/no-lazy/gi.test(str)) {

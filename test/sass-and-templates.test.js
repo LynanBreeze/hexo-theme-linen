@@ -169,4 +169,37 @@ describe("Stylesheets & Templates Smoke Tests", () => {
       ejs.compile(fs.readFileSync(tpl, "utf8"), { filename: tpl });
     }
   });
+
+  it("noscript.css preserves forced aspect ratios for image-grid variants", () => {
+    const noscriptCss = fs.readFileSync(
+      path.join(ROOT_DIR, "source/linen-theme/css/noscript.css"),
+      "utf8",
+    );
+    for (const variant of [
+      ".image-grid.portrait",
+      ".image-grid.landscape",
+      ".image-grid.r64",
+      ".image-grid.r46",
+      ".image-grid.rLeftWide",
+      ".image-grid.rRightWide",
+      ".image-grid.r73",
+      ".image-grid.r37",
+    ]) {
+      assert.ok(
+        noscriptCss.includes(variant),
+        `noscript.css should preserve layout for ${variant}`,
+      );
+    }
+    assert.ok(
+      noscriptCss.includes("object-fit: cover") &&
+        noscriptCss.includes("aspect-ratio: 4 / 3 !important") &&
+        noscriptCss.includes("aspect-ratio: 3 / 4 !important") &&
+        noscriptCss.includes("aspect-ratio: 16 / 9 !important") &&
+        noscriptCss.includes("aspect-ratio: 9 / 16 !important") &&
+        noscriptCss.includes("aspect-ratio: 3 / 2 !important") &&
+        noscriptCss.includes("aspect-ratio: 2 / 3 !important") &&
+        noscriptCss.includes("aspect-ratio: 100 / 133 !important"),
+      "noscript.css should enforce cover cropping and matching aspect ratios on noscript images",
+    );
+  });
 });

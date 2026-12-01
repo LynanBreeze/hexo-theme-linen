@@ -116,18 +116,57 @@
 .image-grid.switcher .grid-item .pswp-caption-content {
   display: block !important;
 }
-.image-grid.scroll .grid-item .lazyload-outer-wrap noscript,
-.image-grid.slider .grid-item .lazyload-outer-wrap noscript,
-.image-grid.switcher .grid-item .lazyload-outer-wrap noscript {
+.image-grid .grid-item .lazyload-outer-wrap noscript {
   display: block;
+  width: 100%;
 }
-.image-grid.scroll .grid-item .lazyload-outer-wrap noscript img,
-.image-grid.slider .grid-item .lazyload-outer-wrap noscript img,
-.image-grid.switcher .grid-item .lazyload-outer-wrap noscript img {
+.image-grid .grid-item .lazyload-outer-wrap noscript img {
   display: block;
   width: 100%;
   height: auto !important;
   margin: 0 auto !important;
+  border-radius: 0.1em;
+}
+.image-grid.portrait .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.landscape .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.r64 .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.r46 .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.rLeftWide .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.rRightWide .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.r73 .grid-item .lazyload-outer-wrap noscript img,
+.image-grid.r37 .grid-item .lazyload-outer-wrap noscript img {
+  object-fit: cover;
+  object-position: center;
+}
+.image-grid.portrait .grid-item .lazyload-outer-wrap noscript img {
+  aspect-ratio: 100 / 133 !important;
+}
+.image-grid.landscape .grid-item .lazyload-outer-wrap noscript img {
+  aspect-ratio: 4 / 3 !important;
+}
+.image-grid.r64 .grid-item:nth-of-type(1) .lazyload-outer-wrap noscript img,
+.image-grid.r46 .grid-item:nth-of-type(2) .lazyload-outer-wrap noscript img {
+  aspect-ratio: 4 / 3 !important;
+}
+.image-grid.r64 .grid-item:nth-of-type(2) .lazyload-outer-wrap noscript img,
+.image-grid.r46 .grid-item:nth-of-type(1) .lazyload-outer-wrap noscript img {
+  aspect-ratio: 3 / 4 !important;
+}
+.image-grid.rLeftWide .grid-item:nth-of-type(1) .lazyload-outer-wrap noscript img,
+.image-grid.rRightWide .grid-item:nth-of-type(2) .lazyload-outer-wrap noscript img {
+  aspect-ratio: 16 / 9 !important;
+}
+.image-grid.rLeftWide .grid-item:nth-of-type(2) .lazyload-outer-wrap noscript img,
+.image-grid.rRightWide .grid-item:nth-of-type(1) .lazyload-outer-wrap noscript img {
+  aspect-ratio: 9 / 16 !important;
+}
+.image-grid.r73 .grid-item:nth-of-type(1) .lazyload-outer-wrap noscript img,
+.image-grid.r37 .grid-item:nth-of-type(2) .lazyload-outer-wrap noscript img {
+  aspect-ratio: 3 / 2 !important;
+}
+.image-grid.r73 .grid-item:nth-of-type(2) .lazyload-outer-wrap noscript img,
+.image-grid.r37 .grid-item:nth-of-type(1) .lazyload-outer-wrap noscript img {
+  aspect-ratio: 2 / 3 !important;
 }
 .image-grid.switcher .image-grid-switcher-controls {
   display: none !important;

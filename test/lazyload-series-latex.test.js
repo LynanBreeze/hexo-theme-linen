@@ -419,4 +419,67 @@ describe("Series Template, Lazyload Pipeline & LaTeX Config Fixes", () => {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }
   });
+
+  it("renders static image fallback inside <noscript> for live-photo iframes while keeping generic iframe fallback", () => {
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "linen-lazy-lp-"));
+    try {
+      clearCache();
+      const ctxWithGallery = {
+        base_dir: tmpBase,
+        config: {
+          theme: "linen",
+          language: "zh-CN",
+          theme_config: { photoswipe: true, lazyload: { enable: true } },
+        },
+      };
+      const ctxWithoutGallery = {
+        base_dir: tmpBase,
+        config: {
+          theme: "linen",
+          language: "zh-CN",
+          theme_config: { photoswipe: false, lazyload: { enable: true } },
+        },
+      };
+
+      const postWithGallery = {
+        content:
+          '<p><iframe src="/static/live-photo/?picUrl=https%3A%2F%2Fcdn.example.com%2Flive.jpg&amp;videoUrl=https%3A%2F%2Fcdn.example.com%2Flive.mov" style="aspect-ratio: 4/3; width: 80%;" alt="Cloud view"></iframe></p>',
+      };
+      processPost.call(ctxWithGallery, postWithGallery);
+      assert.ok(postWithGallery.content.includes("live-photo-gallery-item"));
+      assert.ok(
+        postWithGallery.content.includes(
+          '<noscript><a class="gallery-item" href="https://cdn.example.com/live.jpg" target="_blank" rel="noopener" style="width: 80%;"><img src="https://cdn.example.com/live.jpg" alt="Cloud view" /></a></noscript>',
+        ),
+      );
+      assert.ok(
+        !postWithGallery.content.includes("[This iframe content needs to be loaded by JavaScript.]"),
+      );
+
+      const postWithoutGallery = {
+        content:
+          '<p><iframe src="/static/live-photo/?photoSrc=https%3A%2F%2Fcdn.example.com%2Flive2.jpg" alt="No link $no-link"></iframe></p>',
+      };
+      processPost.call(ctxWithoutGallery, postWithoutGallery);
+      assert.ok(!postWithoutGallery.content.includes("live-photo-gallery-item"));
+      assert.ok(
+        postWithoutGallery.content.includes(
+          '<noscript><img src="https://cdn.example.com/live2.jpg" alt="No link" /></noscript>',
+        ),
+      );
+
+      const genericIframePost = {
+        content: '<p><iframe src="https://www.youtube.com/embed/abc123"></iframe></p>',
+      };
+      processPost.call(ctxWithGallery, genericIframePost);
+      assert.ok(
+        genericIframePost.content.includes(
+          "<noscript>[This iframe content needs to be loaded by JavaScript.]</noscript>",
+        ),
+      );
+    } finally {
+      clearCache();
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+  });
 });
