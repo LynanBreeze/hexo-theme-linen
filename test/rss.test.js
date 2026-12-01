@@ -429,7 +429,7 @@ describe("scripts/rss.js", () => {
     assert.ok(!out.data.includes("gitalk-initiator"));
     assert.ok(
       out.data.includes(
-        '<p><a href="https://lynan.cn/other-post/">Related Guide</a><br>Short summary</p>',
+        '<blockquote class="rss-link-card"><p><a class="rss-link-title" href="https://lynan.cn/other-post/">Related Guide</a><br><span class="rss-link-desc">Short summary</span></p></blockquote>',
       ),
       "Shared link cards should be simplified for RSS readers",
     );

@@ -158,7 +158,7 @@ function replaceSharedLinkCards(html, baseUrl) {
         url = new URL(href, baseUrl).href;
       } catch {}
 
-      return `<p><a href="${escape(url)}">${escape(title)}</a>${desc ? `<br>${escape(desc)}` : ""}</p>`;
+      return `<blockquote class="rss-link-card"><p><a class="rss-link-title" href="${escape(url)}">${escape(title)}</a>${desc ? `<br><span class="rss-link-desc">${escape(desc)}</span>` : ""}</p></blockquote>`;
     },
   );
 }

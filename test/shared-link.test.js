@@ -162,7 +162,7 @@ describe("scripts/shared-link.js", () => {
     assert.ok(!xml.includes("linen-shared-link-placeholder"));
     assert.ok(
       xml.includes(
-        '<p><a href="https://example.com/2026/05/guide/">Guide Post</a><br>Guide summary</p>',
+        '<blockquote class="rss-link-card"><p><a class="rss-link-title" href="https://example.com/2026/05/guide/">Guide Post</a><br><span class="rss-link-desc">Guide summary</span></p></blockquote>',
       ),
     );
   });
