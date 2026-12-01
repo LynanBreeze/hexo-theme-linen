@@ -197,6 +197,11 @@ function registerVendorAssets(hexoInstance) {
         );
         pushFile(
           assets,
+          "linen-theme/js/photoswipe/exif-parser.esm.js",
+          "photoswipe/exif-parser.esm.js",
+        );
+        pushFile(
+          assets,
           "linen-theme/css/photoswipe.css",
           "photoswipe/photoswipe.css",
         );

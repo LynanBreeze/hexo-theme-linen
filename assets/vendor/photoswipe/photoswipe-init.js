@@ -102,7 +102,7 @@ const sanitizeExternalUrl = (rawUrl) => {
   }
 };
 
-const getExif = (element) => {
+const parseDatasetExif = (element) => {
   const exifString =
     (element &&
       element.dataset &&
@@ -116,56 +116,61 @@ const getExif = (element) => {
   const matches = [...exifString.matchAll(/\{([^}]*)\}/g)].map(
     (match) => match[1],
   );
-  if (matches && matches.length) {
-    const locationMatches = [...locationString.matchAll(/\{([^}]*)\}/g)].map(
-      (match) => match[1],
-    );
+  const locationMatches = [...locationString.matchAll(/\{([^}]*)\}/g)].map(
+    (match) => match[1],
+  );
+  const [
+    camera = "",
+    iso = "",
+    focusLength = "",
+    aperture = "",
+    shutterSpeed = "",
+    ev = "",
+    lens = "",
+    isHDR = "",
+  ] = matches;
+  const isHDRActive =
+    isHDRScreen &&
+    (!!isHDR ||
+      (hdrAssetsPrefix &&
+        element &&
+        element.href &&
+        element.href.includes(hdrAssetsPrefix)) ||
+      (element &&
+        element.href &&
+        element.href.includes("/livePhoto/hdr/"))) &&
+    window.hdrEnabled
+      ? "HDR"
+      : "";
+  const safeLocationUrl =
+    locationMatches && locationMatches.length === 2
+      ? sanitizeExternalUrl(locationMatches[0])
+      : "";
+  return {
+    hasMatches: matches.length > 0,
+    camera,
+    iso,
+    focusLength,
+    aperture,
+    shutterSpeed,
+    ev,
+    lens,
+    hdr: isHDRActive,
+    location:
+      locationMatches && locationMatches.length === 2 && locationMatches[1]
+        ? {
+            url: safeLocationUrl,
+            title: locationMatches[1],
+          }
+        : null,
+  };
+};
+
+const getExif = (element) => {
+  const exifObj = parseDatasetExif(element);
+  if (exifObj.hasMatches) {
     const gearKeys = ["camera", "lens"];
     const specKeys = ["focusLength", "aperture", "shutterSpeed", "iso", "ev"];
-    const [
-      camera,
-      iso,
-      focusLength,
-      aperture,
-      shutterSpeed,
-      ev,
-      lens,
-      isHDR,
-    ] = matches;
-    const isHDRActive =
-      isHDRScreen &&
-      (!!isHDR ||
-        (hdrAssetsPrefix &&
-          element &&
-          element.href &&
-          element.href.includes(hdrAssetsPrefix)) ||
-        (element &&
-          element.href &&
-          element.href.includes("/livePhoto/hdr/"))) &&
-      window.hdrEnabled
-        ? "HDR"
-        : "";
-    const safeLocationUrl =
-      locationMatches && locationMatches.length === 2
-        ? sanitizeExternalUrl(locationMatches[0])
-        : "";
-    const exifObj = {
-      camera,
-      iso,
-      focusLength,
-      aperture,
-      shutterSpeed,
-      ev,
-      lens,
-      hdr: isHDRActive,
-      location:
-        locationMatches && locationMatches.length === 2 && locationMatches[1]
-          ? {
-              url: safeLocationUrl,
-              title: locationMatches[1],
-            }
-          : null,
-    };
     const altTextMap = {
       camera: "Camera",
       iso: "ISO",
@@ -982,7 +987,451 @@ lightbox.on("contentResize", ({ content, width, height }) => {
   }
 });
 
+const isChineseLocale = () =>
+  /^zh/i.test(String(document.documentElement?.lang || ""));
+
+const infoLabels = () =>
+  isChineseLocale()
+    ? {
+        title: "照片信息",
+        buttonTitle: "照片信息 (I)",
+        close: "关闭信息面板",
+        loading: "正在读取 EXIF…",
+        empty: "未检测到 EXIF 信息",
+        wb: "白平衡",
+        metering: "测光",
+        colorSpace: "色彩空间",
+        software: "软件",
+        mapHint: "在地图中查看",
+      }
+    : {
+        title: "Info",
+        buttonTitle: "Photo Info (I)",
+        close: "Close Info",
+        loading: "Reading EXIF…",
+        empty: "No EXIF metadata found",
+        wb: "White Balance",
+        metering: "Metering",
+        colorSpace: "Color Space",
+        software: "Software",
+        mapHint: "Open in Maps",
+      };
+
+const formatFileSize = (bytes) => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+
+const formatMegapixels = (w, h) => {
+  if (!w || !h) return "";
+  const mp = (w * h) / 1000000;
+  if (mp < 0.1) return "";
+  return `${mp >= 10 ? Math.round(mp) : Number(mp.toFixed(1))} MP`;
+};
+
+const extractFilenameFromUrl = (rawUrl) => {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(rawUrl, location.href);
+    const segment = parsed.pathname.split("/").filter(Boolean).pop() || "";
+    return decodeURIComponent(segment);
+  } catch (error) {
+    return "";
+  }
+};
+
+const formatCaptureDate = (dateInfo) => {
+  if (!dateInfo) return "";
+  if (typeof dateInfo === "string") return dateInfo;
+  if (dateInfo.date instanceof Date && !Number.isNaN(dateInfo.date.getTime())) {
+    try {
+      const locale = isChineseLocale() ? "zh-CN" : "en-US";
+      return new Intl.DateTimeFormat(locale, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }).format(dateInfo.date);
+    } catch (error) {
+      return dateInfo.raw || "";
+    }
+  }
+  return dateInfo.raw || "";
+};
+
+const formatGpsCoords = (gps) => {
+  if (!gps || !Number.isFinite(gps.lat) || !Number.isFinite(gps.lon)) return "";
+  const latRef = gps.lat >= 0 ? "N" : "S";
+  const lonRef = gps.lon >= 0 ? "E" : "W";
+  return `${Math.abs(gps.lat).toFixed(4)}° ${latRef}, ${Math.abs(gps.lon).toFixed(4)}° ${lonRef}`;
+};
+
+let exifParserModule = null;
+let exifParserModulePromise = null;
+const loadExifParser = () => {
+  if (exifParserModule) return Promise.resolve(exifParserModule);
+  if (!exifParserModulePromise) {
+    exifParserModulePromise = import("./photoswipe/exif-parser.esm.js")
+      .then((mod) => {
+        exifParserModule = mod;
+        return mod;
+      })
+      .catch(() => {
+        exifParserModulePromise = null;
+        return null;
+      });
+  }
+  return exifParserModulePromise;
+};
+
+let isInfoPanelOpen = false;
+let infoPanelEl = null;
+let infoButtonEl = null;
+let infoRequestToken = 0;
+let infoLoadingTimer = null;
+
+const clearInfoLoadingTimer = () => {
+  if (infoLoadingTimer) {
+    clearTimeout(infoLoadingTimer);
+    infoLoadingTimer = null;
+  }
+};
+
+const getCurrentSlideInfoContext = () => {
+  const pswp = lightbox && lightbox.pswp;
+  const slide = pswp && pswp.currSlide;
+  const slideData = (slide && slide.data) || {};
+  const element = slideData.element || null;
+
+  const isLivePhoto = Boolean(
+    element &&
+      element.classList &&
+      element.classList.contains("live-photo-gallery-item"),
+  );
+  const src =
+    (isLivePhoto && element.dataset && element.dataset.livePhotoPicUrl) ||
+    (element && element.dataset && element.dataset.pswpSrc) ||
+    slideData.src ||
+    (element && element.href) ||
+    "";
+
+  const loadedEl = slide && slide.content && slide.content.element;
+  const naturalWidth =
+    loadedEl && loadedEl.tagName === "IMG" && loadedEl.naturalWidth > 0
+      ? loadedEl.naturalWidth
+      : 0;
+  const naturalHeight =
+    loadedEl && loadedEl.tagName === "IMG" && loadedEl.naturalHeight > 0
+      ? loadedEl.naturalHeight
+      : 0;
+
+  const width = naturalWidth || Number(slideData.width) || 0;
+  const height = naturalHeight || Number(slideData.height) || 0;
+
+  const captionNode = element
+    ? element.querySelector(".pswp-caption-content")
+    : null;
+  const captionText =
+    (captionNode && captionNode.textContent && captionNode.textContent.trim()) ||
+    "";
+
+  return {
+    src,
+    filename: extractFilenameFromUrl(src),
+    width,
+    height,
+    caption: captionText,
+    fallback: parseDatasetExif(element),
+  };
+};
+
+const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
+  const labels = infoLabels();
+  const real = (parsed && parsed.exif) || {};
+  const fallback = ctx.fallback || {};
+
+  const camera = real.camera || fallback.camera || "";
+  const lens = real.lens || fallback.lens || "";
+  const iso = real.iso || fallback.iso || "";
+  const focusLength = real.focusLength || fallback.focusLength || "";
+  const ev = real.ev || fallback.ev || "";
+  const aperture = real.aperture || fallback.aperture || "";
+  const shutterSpeed = real.shutterSpeed || fallback.shutterSpeed || "";
+  const dateStr = formatCaptureDate(real.dateTimeOriginal);
+
+  const width = real.exifWidth || ctx.width || 0;
+  const height = real.exifHeight || ctx.height || 0;
+  const mp = formatMegapixels(width, height);
+  const dimensions = width && height ? `${width} × ${height}` : "";
+  const fileSize = formatFileSize(parsed && parsed.fileSize);
+
+  const extFallback = (() => {
+    const m = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(ctx.filename || "");
+    if (!m) return "";
+    const ext = m[1].toUpperCase();
+    return ext === "JPG" ? "JPEG" : ext;
+  })();
+  const format = (parsed && parsed.format) || extFallback;
+  const hdr = fallback.hdr || "";
+
+  let location = fallback.location;
+  if (!location && real.gps) {
+    const coordText = formatGpsCoords(real.gps);
+    location = {
+      title: coordText,
+      url: `https://www.openstreetmap.org/?mlat=${real.gps.lat.toFixed(6)}&mlon=${real.gps.lon.toFixed(6)}#map=15/${real.gps.lat.toFixed(6)}/${real.gps.lon.toFixed(6)}`,
+    };
+  }
+
+  const techBadges = [
+    real.whiteBalance
+      ? `<span class="pswp-info-tag" title="${escapeHtml(labels.wb)}">WB · ${escapeHtml(real.whiteBalance)}</span>`
+      : "",
+    real.meteringMode
+      ? `<span class="pswp-info-tag" title="${escapeHtml(labels.metering)}">${escapeHtml(real.meteringMode)}</span>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const specCells = [iso, focusLength, ev, aperture, shutterSpeed]
+    .filter(Boolean)
+    .map((val) => `<span class="pswp-info-spec-cell">${escapeHtml(val)}</span>`)
+    .join("");
+
+  const metaLineParts = [mp, dimensions, fileSize].filter(Boolean);
+  const formatBadges = [
+    hdr ? `<span class="pswp-info-pill pswp-info-pill--hdr">${escapeHtml(hdr)}</span>` : "",
+    format ? `<span class="pswp-info-pill">${escapeHtml(format)}</span>` : "",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const hasCameraCard = Boolean(
+    camera || lens || metaLineParts.length || formatBadges || specCells,
+  );
+
+  const extraRows = [
+    real.colorSpace
+      ? `<div class="pswp-info-kv"><span>${escapeHtml(labels.colorSpace)}</span><span>${escapeHtml(real.colorSpace)}</span></div>`
+      : "",
+    real.software
+      ? `<div class="pswp-info-kv"><span>${escapeHtml(labels.software)}</span><span>${escapeHtml(real.software)}</span></div>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const hasAnyMetadata = Boolean(
+    ctx.filename || dateStr || hasCameraCard || ctx.caption || location || extraRows,
+  );
+
+  const locationSection = location
+    ? `<div class="pswp-info-section pswp-info-location">
+        <svg class="pswp-info-pin" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
+        ${
+          location.url
+            ? `<a class="pswp-info-location-link" href="${escapeHtml(location.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(labels.mapHint)}">${escapeHtml(location.title)}</a>`
+            : `<span class="pswp-info-location-text">${escapeHtml(location.title)}</span>`
+        }
+      </div>`
+    : "";
+
+  return `
+    <div class="pswp-info-header">
+      <span class="pswp-info-title">${escapeHtml(labels.title)}</span>
+      <button type="button" class="pswp-info-close" aria-label="${escapeHtml(labels.close)}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="pswp-info-body">
+      ${
+        ctx.filename || dateStr
+          ? `<div class="pswp-info-head-meta">
+              ${ctx.filename ? `<div class="pswp-info-filename" title="${escapeHtml(ctx.filename)}">${escapeHtml(ctx.filename)}</div>` : ""}
+              ${dateStr ? `<div class="pswp-info-date">${escapeHtml(dateStr)}</div>` : ""}
+            </div>`
+          : ""
+      }
+      ${
+        hasCameraCard
+          ? `<div class="pswp-info-card">
+              ${
+                camera || lens || techBadges
+                  ? `<div class="pswp-info-card-top">
+                      <div class="pswp-info-gear">
+                        ${camera ? `<div class="pswp-info-camera">${escapeHtml(camera)}</div>` : ""}
+                        ${lens ? `<div class="pswp-info-lens">${escapeHtml(lens)}</div>` : ""}
+                      </div>
+                      ${techBadges ? `<div class="pswp-info-tags">${techBadges}</div>` : ""}
+                    </div>`
+                  : ""
+              }
+              ${
+                metaLineParts.length || formatBadges
+                  ? `<div class="pswp-info-meta-row">
+                      <div class="pswp-info-meta-items">${metaLineParts.map((p) => `<span>${escapeHtml(p)}</span>`).join("")}</div>
+                      ${formatBadges ? `<div class="pswp-info-pills">${formatBadges}</div>` : ""}
+                    </div>`
+                  : ""
+              }
+              ${specCells ? `<div class="pswp-info-specs">${specCells}</div>` : ""}
+            </div>`
+          : ""
+      }
+      ${ctx.caption ? `<div class="pswp-info-section pswp-info-caption">${escapeHtml(ctx.caption)}</div>` : ""}
+      ${extraRows ? `<div class="pswp-info-section pswp-info-extras">${extraRows}</div>` : ""}
+      ${locationSection}
+      ${isLoading ? `<div class="pswp-info-status">${escapeHtml(labels.loading)}</div>` : ""}
+      ${!isLoading && !hasAnyMetadata ? `<div class="pswp-info-status">${escapeHtml(labels.empty)}</div>` : ""}
+    </div>
+  `;
+};
+
+const syncInfoPanelUI = () => {
+  if (infoPanelEl) {
+    infoPanelEl.classList.toggle("is-open", isInfoPanelOpen);
+    infoPanelEl.setAttribute("aria-hidden", isInfoPanelOpen ? "false" : "true");
+  }
+  if (infoButtonEl) {
+    infoButtonEl.classList.toggle("is-active", isInfoPanelOpen);
+    infoButtonEl.setAttribute(
+      "aria-expanded",
+      isInfoPanelOpen ? "true" : "false",
+    );
+  }
+  if (lightbox && lightbox.pswp && lightbox.pswp.element) {
+    lightbox.pswp.element.classList.toggle(
+      "pswp--info-open",
+      isInfoPanelOpen,
+    );
+  }
+};
+
+const refreshInfoPanel = async () => {
+  if (!isInfoPanelOpen || !infoPanelEl) return;
+  clearInfoLoadingTimer();
+  const token = ++infoRequestToken;
+  const ctx = getCurrentSlideInfoContext();
+  const hasSrc = Boolean(ctx.src);
+
+  if (!hasSrc) {
+    infoPanelEl.innerHTML = buildInfoPanelHtml(ctx, null, false);
+    return;
+  }
+
+  // Fast path: synchronous cache hit -> single atomic render with zero flash.
+  if (
+    exifParserModule &&
+    typeof exifParserModule.getCachedImageExif === "function"
+  ) {
+    const cached = exifParserModule.getCachedImageExif(ctx.src);
+    if (cached !== undefined) {
+      infoPanelEl.innerHTML = buildInfoPanelHtml(ctx, cached, false);
+      return;
+    }
+  }
+
+  // If the panel is empty (first open), render instant metadata immediately
+  // without the loading row; if switching slides, defer fallback/loading by
+  // 120ms so fast/cached fetches swap directly into the final layout cleanly.
+  const isInitialRender = !infoPanelEl.innerHTML;
+  if (isInitialRender) {
+    infoPanelEl.innerHTML = buildInfoPanelHtml(ctx, null, false);
+  }
+
+  infoLoadingTimer = setTimeout(() => {
+    infoLoadingTimer = null;
+    if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
+    const currentCtx = getCurrentSlideInfoContext();
+    infoPanelEl.innerHTML = buildInfoPanelHtml(currentCtx, null, true);
+  }, 120);
+
+  const parser = await loadExifParser();
+  if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
+  const parsed =
+    parser && typeof parser.fetchImageExif === "function"
+      ? await parser.fetchImageExif(ctx.src)
+      : null;
+  if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
+
+  clearInfoLoadingTimer();
+  // Re-read context in case naturalWidth/Height finished loading in the meantime.
+  const latestCtx = getCurrentSlideInfoContext();
+  infoPanelEl.innerHTML = buildInfoPanelHtml(latestCtx, parsed, false);
+};
+
+const setInfoPanelOpen = (open) => {
+  const nextState = Boolean(open);
+  if (isInfoPanelOpen === nextState) return;
+  isInfoPanelOpen = nextState;
+  syncInfoPanelUI();
+  if (isInfoPanelOpen) {
+    refreshInfoPanel();
+  } else {
+    clearInfoLoadingTimer();
+    infoRequestToken++;
+  }
+};
+
 lightbox.on("uiRegister", function () {
+  const labels = infoLabels();
+
+  lightbox.pswp.ui.registerElement({
+    name: "info-button",
+    order: 8,
+    isButton: true,
+    appendTo: "bar",
+    title: labels.buttonTitle,
+    ariaLabel: labels.buttonTitle,
+    html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+    onInit: (el) => {
+      infoButtonEl = el;
+      el.setAttribute("aria-expanded", "false");
+    },
+    onClick: () => {
+      setInfoPanelOpen(!isInfoPanelOpen);
+    },
+  });
+
+  lightbox.pswp.ui.registerElement({
+    name: "info-panel",
+    order: 11,
+    isButton: false,
+    appendTo: "root",
+    html: "",
+    onInit: (el) => {
+      infoPanelEl = el;
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-label", labels.title);
+      el.setAttribute("aria-hidden", "true");
+
+      const stopPropagation = (event) => {
+        event.stopPropagation();
+      };
+      ["pointerdown", "mousedown", "touchstart", "wheel", "dblclick"].forEach(
+        (evt) => {
+          el.addEventListener(evt, stopPropagation, { passive: true });
+        },
+      );
+      el.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const closeBtn =
+          event.target &&
+          typeof event.target.closest === "function" &&
+          event.target.closest(".pswp-info-close");
+        if (closeBtn) {
+          setInfoPanelOpen(false);
+        }
+      });
+    },
+  });
+
   lightbox.pswp.ui.registerElement({
     name: "custom-caption",
     order: 9,
@@ -1022,6 +1471,17 @@ lightbox.on("uiRegister", function () {
   });
 });
 
+document.addEventListener("keydown", (event) => {
+  if (!lightbox || !lightbox.pswp) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const tag = event.target && event.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (event.key === "i" || event.key === "I") {
+    event.preventDefault();
+    setInfoPanelOpen(!isInfoPanelOpen);
+  }
+});
+
 lightbox.on("beforeOpen", () => {
   isPswpOpening = true;
 });
@@ -1047,6 +1507,11 @@ lightbox.on("closingAnimationEnd", () => {
 });
 
 lightbox.on("destroy", () => {
+  clearInfoLoadingTimer();
+  isInfoPanelOpen = false;
+  infoPanelEl = null;
+  infoButtonEl = null;
+  infoRequestToken++;
   if (headerWasHiddenByLightbox) {
     const header = document.querySelector(".nav-header");
     if (header) {
@@ -1058,6 +1523,9 @@ lightbox.on("destroy", () => {
 
 lightbox.on("change", () => {
   pauseLivePhotos();
+  if (isInfoPanelOpen) {
+    refreshInfoPanel();
+  }
   const currentElement = getCurrentGalleryElement();
   syncSwitcherWithGalleryElement(currentElement);
   if (isPswpOpening) {
@@ -1077,6 +1545,7 @@ lightbox.on("change", () => {
 });
 
 lightbox.on("close", () => {
+  setInfoPanelOpen(false);
   prepareCurrentLivePhotoClose();
   pauseLivePhotos();
 });
