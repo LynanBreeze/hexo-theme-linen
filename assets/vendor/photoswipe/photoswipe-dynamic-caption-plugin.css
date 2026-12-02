@@ -224,6 +224,7 @@
   bottom: 12px;
   transform: translateX(-50%);
   text-align: center;
+  transition: opacity 180ms var(--linen-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .pswp__custom-caption.is-empty {

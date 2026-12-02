@@ -1101,7 +1101,8 @@ let infoLoadingTimer = null;
 let infoOpenRafId = null;
 let infoOpenAnimEndAt = 0;
 let infoAnimWaitTimer = null;
-const INFO_PANEL_TRANSITION_MS = 180;
+const getInfoPanelTransitionMs = () =>
+  window.innerWidth <= 600 ? 280 : 180;
 
 const clearInfoLoadingTimer = () => {
   if (infoLoadingTimer) {
@@ -1395,6 +1396,18 @@ const refreshInfoPanel = async () => {
     infoPanelEl.innerHTML = buildInfoPanelHtml(currentCtx, null, true);
   }, loadingDelay);
 
+  // Defer EXIF module load & image buffer fetch until after the open animation
+  // finishes so mobile WebKit doesn't drop frames allocating large ArrayBuffers.
+  if (remainingAnimMs > 0) {
+    await new Promise((resolve) => {
+      infoAnimWaitTimer = setTimeout(() => {
+        infoAnimWaitTimer = null;
+        resolve();
+      }, remainingAnimMs);
+    });
+    if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
+  }
+
   const parser = await loadExifParser();
   if (token !== infoRequestToken || !isInfoPanelOpen || !infoPanelEl) return;
   const parsed =
@@ -1412,16 +1425,7 @@ const refreshInfoPanel = async () => {
     infoPanelEl.innerHTML = buildInfoPanelHtml(latestCtx, parsed, false);
   };
 
-  // Avoid mutating innerHTML / causing layout reflow mid-open-transition.
-  const waitMs = infoOpenAnimEndAt - performance.now();
-  if (waitMs > 0) {
-    infoAnimWaitTimer = setTimeout(() => {
-      infoAnimWaitTimer = null;
-      applyParsedResult();
-    }, waitMs);
-  } else {
-    applyParsedResult();
-  }
+  applyParsedResult();
 };
 
 const setInfoPanelOpen = (open) => {
@@ -1430,13 +1434,13 @@ const setInfoPanelOpen = (open) => {
   isInfoPanelOpen = nextState;
 
   if (isInfoPanelOpen) {
-    const wasEmpty = Boolean(infoPanelEl && !infoPanelEl.innerHTML);
     infoOpenAnimEndAt =
-      performance.now() + INFO_PANEL_TRANSITION_MS + (wasEmpty ? 32 : 16);
-    // Populate panel content before adding `.is-open` so the initial open
-    // transition animates an already laid-out box rather than an empty node.
+      performance.now() + getInfoPanelTransitionMs() + 60;
+    // Populate panel content and flush layout before adding `.is-open` so iOS
+    // WebKit always transitions smoothly from the closed GPU layer state.
     refreshInfoPanel();
-    if (wasEmpty && infoPanelEl) {
+    if (infoPanelEl) {
+      void infoPanelEl.offsetWidth;
       infoOpenRafId = requestAnimationFrame(() => {
         infoOpenRafId = null;
         if (!isInfoPanelOpen) return;
@@ -1562,26 +1566,78 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-lightbox.on("bgClickAction", (event) => {
-  if (isInfoPanelOpen) {
+let infoPanelDismissTouch = null;
+let suppressInfoTapUntil = 0;
+
+const handleInfoDismissAction = (event) => {
+  if (isInfoPanelOpen || performance.now() < suppressInfoTapUntil) {
     event.preventDefault();
-    setInfoPanelOpen(false);
+    if (isInfoPanelOpen) {
+      setInfoPanelOpen(false);
+    }
   }
+};
+
+lightbox.on("afterInit", () => {
+  const root = lightbox && lightbox.pswp && lightbox.pswp.element;
+  if (!root) return;
+
+  root.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!isInfoPanelOpen || event.pointerType === "mouse" || !event.isPrimary) {
+        infoPanelDismissTouch = null;
+        return;
+      }
+      const target = event.target;
+      if (
+        !target ||
+        typeof target.closest !== "function" ||
+        !target.closest(".pswp__container")
+      ) {
+        infoPanelDismissTouch = null;
+        return;
+      }
+      infoPanelDismissTouch = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    },
+    { passive: true },
+  );
+
+  root.addEventListener(
+    "pointerup",
+    (event) => {
+      const start = infoPanelDismissTouch;
+      infoPanelDismissTouch = null;
+      if (!start || !isInfoPanelOpen || event.pointerId !== start.id) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (dx * dx + dy * dy <= 100) {
+        // Dismiss immediately on touch release instead of waiting for PhotoSwipe's
+        // 300ms double-tap disambiguation timer.
+        suppressInfoTapUntil = performance.now() + 400;
+        setInfoPanelOpen(false);
+      }
+    },
+    { passive: true },
+  );
+
+  root.addEventListener(
+    "pointercancel",
+    () => {
+      infoPanelDismissTouch = null;
+    },
+    { passive: true },
+  );
 });
 
-lightbox.on("imageClickAction", (event) => {
-  if (isInfoPanelOpen) {
-    event.preventDefault();
-    setInfoPanelOpen(false);
-  }
-});
-
-lightbox.on("tapAction", (event) => {
-  if (isInfoPanelOpen) {
-    event.preventDefault();
-    setInfoPanelOpen(false);
-  }
-});
+lightbox.on("bgClickAction", handleInfoDismissAction);
+lightbox.on("imageClickAction", handleInfoDismissAction);
+lightbox.on("tapAction", handleInfoDismissAction);
+lightbox.on("doubleTapAction", handleInfoDismissAction);
 
 lightbox.on("beforeOpen", () => {
   isPswpOpening = true;
@@ -1589,6 +1645,18 @@ lightbox.on("beforeOpen", () => {
 
 lightbox.on("openingAnimationEnd", () => {
   revealOpeningLivePhotoTrigger();
+  // Warm up only the lightweight parser module during idle time after lightbox opens
+  // (no image bytes are fetched until the user actually opens the Info panel).
+  const warmParser = () => {
+    if (lightbox && lightbox.pswp) {
+      loadExifParser();
+    }
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(warmParser, { timeout: 600 });
+  } else {
+    window.setTimeout(warmParser, 150);
+  }
 });
 
 lightbox.on("closingAnimationStart", () => {
