@@ -439,8 +439,13 @@ hexo.extend.generator.register("rss", function (locals) {
     .slice(0, limit);
   const config = hexo.config;
   const language = config.language || "";
+  const themeVersion =
+    hexo?.theme?.config?.version ||
+    hexo?.config?.theme_config?.version ||
+    require("../package.json")?.version ||
+    "1";
   const cssUrl = url_for.bind(hexo)(
-    `/linen-theme/css/rss-${language.startsWith("zh") ? "zh" : "en"}.xsl`,
+    `/linen-theme/css/rss-${language.startsWith("zh") ? "zh" : "en"}.xsl?v=${encodeURIComponent(themeVersion)}`,
   );
   const siteUrl = full_url_for.call(hexo, "/");
   const replacements = resolveDomainReplacements(feedConfig, config.url);

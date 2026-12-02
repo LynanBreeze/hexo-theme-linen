@@ -311,7 +311,7 @@ describe("Series Template, Lazyload Pipeline & LaTeX Config Fixes", () => {
       "photoswipe-init.js must not eagerly import 188KB photoswipe.esm.min.js",
     );
     assert.ok(
-      pswpInit.includes('() => import("./photoswipe/photoswipe.esm.min.js")'),
+      pswpInit.includes("() => import(`./photoswipe/photoswipe.esm.min.js${moduleQuery}`)"),
       "photoswipe-init.js should dynamically import PhotoSwipe core on open",
     );
 

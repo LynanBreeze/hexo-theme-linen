@@ -2,6 +2,13 @@ import PhotoSwipeLightbox from "./photoswipe/photoswipe-lightbox.esm.min.js";
 import PhotoSwipeDynamicCaption from "./photoswipe/photoswipe-dynamic-caption-plugin.esm.js";
 
 const initScriptEl = document.getElementById("linen-photoswipe-init");
+const moduleQuery = (() => {
+  try {
+    return new URL(import.meta.url).search || "";
+  } catch (e) {
+    return "";
+  }
+})();
 const hdrAssetsPrefix = initScriptEl?.dataset?.hdrAssetsPrefix || "";
 const useMsrcPlaceholder =
   initScriptEl?.dataset?.useMsrcPlaceholder === "true";
@@ -40,7 +47,7 @@ const lightbox = new PhotoSwipeLightbox({
   gallery: "#post",
   children: "a.gallery-item",
   bgOpacity: 1,
-  pswpModule: () => import("./photoswipe/photoswipe.esm.min.js"),
+  pswpModule: () => import(`./photoswipe/photoswipe.esm.min.js${moduleQuery}`),
   arrowPrevSVG:
     '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
   arrowNextSVG:
@@ -1080,7 +1087,7 @@ let exifParserModulePromise = null;
 const loadExifParser = () => {
   if (exifParserModule) return Promise.resolve(exifParserModule);
   if (!exifParserModulePromise) {
-    exifParserModulePromise = import("./photoswipe/exif-parser.esm.js")
+    exifParserModulePromise = import(`./photoswipe/exif-parser.esm.js${moduleQuery}`)
       .then((mod) => {
         exifParserModule = mod;
         return mod;

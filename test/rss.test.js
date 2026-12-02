@@ -416,6 +416,7 @@ describe("scripts/rss.js", () => {
     });
 
     assert.ok(out.data.includes("<follow_challenge>"));
+    assert.ok(/rss-zh\.xsl\?v=/.test(out.data), "RSS XSL stylesheet should include cache-busting ?v=");
     assert.ok(out.data.includes("<feedId>87515885886472192</feedId>"));
     assert.ok(out.data.includes("<userId>42003325751014400</userId>"));
     assert.ok(out.data.includes("<url>https://assets.example.org/favicon.svg</url>"));

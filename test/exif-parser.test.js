@@ -326,7 +326,9 @@ describe("PhotoSwipe EXIF Parser & Info Panel", () => {
     );
     assert.ok(initJs.includes('name: "info-button"'));
     assert.ok(initJs.includes('name: "info-panel"'));
-    assert.ok(initJs.includes('import("./photoswipe/exif-parser.esm.js")'));
+    assert.ok(initJs.includes("new URL(import.meta.url).search"));
+    assert.ok(initJs.includes("import(`./photoswipe/photoswipe.esm.min.js${moduleQuery}`)"));
+    assert.ok(initJs.includes("import(`./photoswipe/exif-parser.esm.js${moduleQuery}`)"));
     assert.ok(initJs.includes("parsed.isHdr"));
     assert.ok(initJs.includes('lightbox.on("bgClickAction"'));
     assert.ok(initJs.includes('lightbox.on("imageClickAction"'));

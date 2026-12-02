@@ -134,7 +134,7 @@ const travelPlacesJson = encodeURIComponent(
 
 <% if (showTravelMap) { %>
 <noscript>
-  <link rel="stylesheet" href="<%-url_for('/linen-theme/css/leaflet.css')%>" />
+  <link rel="stylesheet" href="<%-url_for(`/linen-theme/css/leaflet.css?v=${theme.version}`)%>" />
 </noscript>
 <section class="travel-map-section" aria-label="<%=isEnglishMap ? 'Travel map' : '旅行地图'%>">
   <div class="travel-map-panel">
@@ -156,8 +156,8 @@ const travelPlacesJson = encodeURIComponent(
       data-places="<%=travelPlacesJson%>"
       data-map-lang="<%=String(page.language || config.language || '').startsWith('zh') ? 'zh' : 'en'%>"
       data-error-text="<%=isEnglishMap ? 'Map failed to load.' : '地图加载失败。'%>"
-      data-leaflet-css="<%=url_for('/linen-theme/css/leaflet.css')%>"
-      data-leaflet-js="<%=url_for('/linen-theme/js/leaflet.js')%>"
+      data-leaflet-css="<%=url_for(`/linen-theme/css/leaflet.css?v=${theme.version}`)%>"
+      data-leaflet-js="<%=url_for(`/linen-theme/js/leaflet.js?v=${theme.version}`)%>"
       data-map-style-light="<%=theme?.series?.mapStyleLight || ''%>"
       data-map-style-dark="<%=theme?.series?.mapStyleDark || ''%>"
     >
