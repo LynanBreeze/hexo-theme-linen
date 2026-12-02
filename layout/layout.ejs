@@ -40,7 +40,7 @@ const version = theme.version;
       } catch (e) {}
     })();
   </script>
-  <title><%=getPageTitle()%></title>
+  <title><%=getPageTitle({ withSiteTitle: true })%></title>
   <link rel="icon" type="image/x-icon" href="<%=url_for(theme?.icon ?? '/linen-theme/favicon.svg')%>" />
   <%
     const headFeedDisabled = theme?.feed === false || config?.theme_config?.feed === false;

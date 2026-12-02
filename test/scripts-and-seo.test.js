@@ -137,7 +137,7 @@ describe("SEO, Date Helper, HoverTexts, ImageGrid & Archive Fixes", () => {
       is_month: () => true,
       is_year: () => true,
     });
-    assert.equal(monthTitle, "common.archives: 5/2026");
+    assert.equal(monthTitle, "common.archives: 2026/05");
 
     // estimateReadingTime skips Hexo highlight .gutter line numbers & empty <pre>
     const gutterHtml =
@@ -173,6 +173,149 @@ describe("SEO, Date Helper, HoverTexts, ImageGrid & Archive Fixes", () => {
     const trans = hexo._helpers.getTranslationPage.call(transCtx);
     assert.equal(trans.hasTranslatation, true);
     assert.equal(trans.targetLanguagePath, "https://en.example.com/series/User%20Guide/");
+  });
+
+  it("getPageTitle formats document and page titles consistently across all page types", () => {
+    const hexo = createMockHexo();
+    loadHexoScript("scripts/helpers/tools.js", hexo);
+
+    const makeCtx = (overrides = {}) => {
+      const lang = overrides.language || "en";
+      const isZh = lang.startsWith("zh");
+      const dict = isZh
+        ? {
+            "common.archives": "归档",
+            "common.tag": "标签",
+            "common.category": "分类",
+            "common.series": "系列",
+            "common.undated": "未注明",
+            "common.notFoundTitle": "页面未找到",
+            "common.pageNumber": "第 %d 页",
+          }
+        : {
+            "common.archives": "Archives",
+            "common.tag": "Tag",
+            "common.category": "Category",
+            "common.series": "Series",
+            "common.undated": "Undated",
+            "common.notFoundTitle": "Page Not Found",
+            "common.pageNumber": "Page %d",
+          };
+      return {
+        page: overrides.page || {},
+        config: { title: "Linen Blog", language: lang },
+        is_post: () => Boolean(overrides.isPost),
+        is_archive: () => Boolean(overrides.isArchive),
+        is_tag: () => Boolean(overrides.isTag),
+        is_category: () => Boolean(overrides.isCategory),
+        is_month: () => Boolean(overrides.isMonth),
+        is_year: () => Boolean(overrides.isYear),
+        is_home: () => Boolean(overrides.isHome),
+        is_home_first_page: () => Boolean(overrides.isHomeFirstPage),
+        __: (key, arg) => {
+          const tpl = dict[key] || key;
+          return arg !== undefined ? tpl.replace("%d", String(arg)) : tpl;
+        },
+      };
+    };
+
+    const getTitle = (overrides, opts) =>
+      hexo._helpers.getPageTitle.call(makeCtx(overrides), opts);
+
+    // Home page 1 & page 2
+    assert.equal(
+      getTitle({ isHome: true, isHomeFirstPage: true, page: { current: 1 } }, { withSiteTitle: true }),
+      "Linen Blog",
+    );
+    assert.equal(
+      getTitle({ isHome: true, isHomeFirstPage: false, page: { current: 2 } }, { withSiteTitle: true }),
+      "Page 2 - Linen Blog",
+    );
+    assert.equal(
+      getTitle(
+        { language: "zh-CN", isHome: true, isHomeFirstPage: false, page: { current: 3 } },
+        { withSiteTitle: true },
+      ),
+      "第 3 页 - Linen Blog",
+    );
+
+    // Post with subTitle: clean page title vs document title
+    assert.equal(
+      getTitle({ isPost: true, page: { title: "Hello", subTitle: "Part 1", series: "Guide" } }),
+      "Hello (Part 1)",
+    );
+    assert.equal(
+      getTitle(
+        { isPost: true, page: { title: "Hello", subTitle: "Part 1", series: "Guide" } },
+        { withSiteTitle: true },
+      ),
+      "Hello (Part 1) - Linen Blog",
+    );
+
+    // 404 page without explicit title falls back to notFoundTitle
+    assert.equal(
+      getTitle({ page: { layout: "404" } }, { withSiteTitle: true }),
+      "Page Not Found - Linen Blog",
+    );
+    assert.equal(
+      getTitle({ language: "zh-CN", page: { layout: "404" } }, { withSiteTitle: true }),
+      "页面未找到 - Linen Blog",
+    );
+    assert.equal(
+      getTitle({ page: { layout: "404", title: "404" } }, { withSiteTitle: true }),
+      "404 - Linen Blog",
+    );
+
+    // Archives: index, paginated, year, undated 1970, zh/en month
+    assert.equal(
+      getTitle({ isArchive: true, page: { current: 1 } }, { withSiteTitle: true }),
+      "Archives - Linen Blog",
+    );
+    assert.equal(
+      getTitle({ isArchive: true, page: { current: 2 } }, { withSiteTitle: true }),
+      "Archives (Page 2) - Linen Blog",
+    );
+    assert.equal(
+      getTitle({ isArchive: true, isYear: true, page: { year: 1970 } }, { withSiteTitle: true }),
+      "Archives: Undated - Linen Blog",
+    );
+    assert.equal(
+      getTitle(
+        { language: "zh-CN", isArchive: true, isYear: true, page: { year: 1970 } },
+        { withSiteTitle: true },
+      ),
+      "归档: 未注明 - Linen Blog",
+    );
+    assert.equal(
+      getTitle(
+        { language: "zh-CN", isArchive: true, isYear: true, isMonth: true, page: { year: 2026, month: 5 } },
+        { withSiteTitle: true },
+      ),
+      "归档: 2026 年 5 月 - Linen Blog",
+    );
+
+    // Category, tag, and series pagination
+    assert.equal(
+      getTitle({ isCategory: true, page: { category: "Notes", current: 2 } }, { withSiteTitle: true }),
+      "Category: Notes (Page 2) - Linen Blog",
+    );
+    assert.equal(
+      getTitle({ isTag: true, page: { tag: "Hexo", current: 2 } }, { withSiteTitle: true }),
+      "Tag: Hexo (Page 2) - Linen Blog",
+    );
+    assert.equal(
+      getTitle(
+        { language: "zh-CN", page: { series: "旅行", current: 2 } },
+        { withSiteTitle: true },
+      ),
+      "系列: 旅行 (第 2 页) - Linen Blog",
+    );
+
+    // Standalone page without title does not duplicate site title
+    assert.equal(
+      getTitle({ page: {} }, { withSiteTitle: true }),
+      "Linen Blog",
+    );
   });
 
   it("getPostDate accepts both post objects and raw date strings/Date values", () => {

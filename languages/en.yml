@@ -45,6 +45,7 @@ common:
   relatedTags: "Related Tags"
   viewAll: "All"
   pageProgress: "Page %d of %d"
+  pageNumber: "Page %d"
   toggleTheme: "Toggle light/dark theme"
   notFoundTitle: "Page Not Found"
   notFoundDesc: "The page you are looking for may have been moved, removed, or does not exist."

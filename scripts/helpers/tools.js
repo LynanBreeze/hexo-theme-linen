@@ -75,34 +75,89 @@ hexo.extend.helper.register("takeLast", function (arr, n = 1) {
   return arr.slice(-Math.max(0, n));
 });
 
-hexo.extend.helper.register("getPageTitle", function () {
-  const page = this.page;
-  const config = this.config;
-  let pageTitle = page.title || config.title || "";
-  if (this.is_archive()) {
+hexo.extend.helper.register("getPageTitle", function (options = {}) {
+  const page = this.page || {};
+  const config = this.config || {};
+  const siteTitle = String(config.title || "").trim();
+  const withSiteTitle = Boolean(options?.withSiteTitle);
+  const language = String(page.language || config.language || "");
+  const isZh = language.toLowerCase().startsWith("zh");
+  const isPost = typeof this.is_post === "function" && this.is_post();
+  const isArchive = typeof this.is_archive === "function" && this.is_archive();
+  const isTag = typeof this.is_tag === "function" && this.is_tag();
+  const isCategory = typeof this.is_category === "function" && this.is_category();
+  const isMonth = typeof this.is_month === "function" && this.is_month();
+  const isYear = typeof this.is_year === "function" && this.is_year();
+  const isHome = typeof this.is_home === "function" && this.is_home();
+  const isHomeFirstPage =
+    typeof this.is_home_first_page === "function"
+      ? this.is_home_first_page()
+      : !page.current || Number(page.current) <= 1;
+  const isNotFound = page.layout === "404";
+  const isSeries = !isPost && Boolean(page.series);
+
+  let pageTitle = String(page.title || "").trim();
+
+  if (isNotFound) {
+    if (!pageTitle) {
+      pageTitle = this.__("common.notFoundTitle");
+    }
+  } else if (isArchive) {
     pageTitle = this.__("common.archives");
+    if (isMonth) {
+      const monthStr = String(page.month).padStart(2, "0");
+      pageTitle += isZh
+        ? `: ${page.year} 年 ${Number(page.month)} 月`
+        : `: ${page.year}/${monthStr}`;
+    } else if (isYear) {
+      const yearStr = String(page.year);
+      pageTitle += yearStr.startsWith("1970")
+        ? `: ${this.__("common.undated")}`
+        : `: ${yearStr}`;
+    }
+  } else if (isTag) {
+    pageTitle = `${this.__("common.tag")}: ${page.tag}`;
+  } else if (isCategory) {
+    pageTitle = `${this.__("common.category")}: ${page.category}`;
+  } else if (isSeries) {
+    pageTitle = `${this.__("common.series")}: ${page.series}`;
+  } else if (isHome) {
+    pageTitle = siteTitle;
+  } else if (!pageTitle) {
+    pageTitle = siteTitle;
   }
-  if (this.is_tag()) {
-    pageTitle = this.__("common.tag") + ": " + page.tag;
-  }
-  if (this.is_category()) {
-    pageTitle = this.__("common.category") + ": " + page.category;
-  }
-  if (this.is_month()) {
-    pageTitle += ": " + page.month + "/" + page.year;
-  } else if (this.is_year()) {
-    pageTitle += ": " + page.year;
-  }
-  if (this.is_home()) {
-    pageTitle += this.is_home_first_page() ? "" : " - " + page.current;
-  }
-  if (!this.is_post() && !!page.series) {
-    pageTitle = this.__("common.series") + ": " + page.series;
-  }
+
   if (page.subTitle) {
-    pageTitle += `(${page.subTitle})`;
+    pageTitle += ` (${page.subTitle})`;
   }
-  return pageTitle;
+
+  const currentPage = Number(page.current);
+  const isPaginated =
+    Number.isFinite(currentPage) &&
+    currentPage > 1 &&
+    ((isHome && !isHomeFirstPage) || isArchive || isTag || isCategory || isSeries);
+
+  if (isPaginated) {
+    const rawPageLabel =
+      typeof this.__ === "function" ? this.__("common.pageNumber", currentPage) : "";
+    const pageLabel =
+      rawPageLabel && rawPageLabel !== "common.pageNumber"
+        ? rawPageLabel
+        : isZh
+          ? `第 ${currentPage} 页`
+          : `Page ${currentPage}`;
+    if (isHome) {
+      pageTitle = siteTitle ? `${pageLabel} - ${siteTitle}` : pageLabel;
+    } else {
+      pageTitle = pageTitle ? `${pageTitle} (${pageLabel})` : pageLabel;
+    }
+  }
+
+  if (withSiteTitle && siteTitle && !isHome && pageTitle && pageTitle !== siteTitle) {
+    pageTitle = `${pageTitle} - ${siteTitle}`;
+  }
+
+  return pageTitle || siteTitle;
 });
 
 hexo.extend.helper.register("getSeriesInfo", function (seriesName) {
