@@ -73,6 +73,10 @@ const lightbox = new PhotoSwipeLightbox({
 });
 
 const isSafari = !!(navigator.vendor && navigator.vendor.match(/apple/i));
+const isApplePlatform =
+  typeof navigator !== "undefined" &&
+  (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || "") ||
+    /Mac OS X|iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
 lightbox.on("lazyLoadSlide", (event) => {
   const imageSrc = event.itemData && event.itemData.src;
   if (isSafari && imageSrc && imageSrc.includes("/hdr/")) {
@@ -1211,9 +1215,12 @@ const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
   let location = fallback.location;
   if (!location && real.gps) {
     const coordText = formatGpsCoords(real.gps);
+    const lat = real.gps.lat.toFixed(6);
+    const lon = real.gps.lon.toFixed(6);
+    const mapsBase = isApplePlatform ? "maps://?" : "https://maps.apple.com/?";
     location = {
       title: coordText,
-      url: `https://www.openstreetmap.org/?mlat=${real.gps.lat.toFixed(6)}&mlon=${real.gps.lon.toFixed(6)}#map=15/${real.gps.lat.toFixed(6)}/${real.gps.lon.toFixed(6)}`,
+      url: `${mapsBase}ll=${lat},${lon}&q=${encodeURIComponent(coordText)}`,
     };
   }
 
@@ -1265,7 +1272,7 @@ const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
         <svg class="pswp-info-pin" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
         ${
           location.url
-            ? `<a class="pswp-info-location-link" href="${escapeHtml(location.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(labels.mapHint)}">${escapeHtml(location.title)}</a>`
+            ? `<a class="pswp-info-location-link" href="${escapeHtml(location.url)}"${location.url.startsWith("maps:") ? "" : ' target="_blank" rel="noopener noreferrer"'} title="${escapeHtml(labels.mapHint)}">${escapeHtml(location.title)}</a>`
             : `<span class="pswp-info-location-text">${escapeHtml(location.title)}</span>`
         }
       </div>`
