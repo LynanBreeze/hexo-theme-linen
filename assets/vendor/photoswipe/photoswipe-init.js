@@ -1173,6 +1173,7 @@ const getCurrentSlideInfoContext = () => {
 
   return {
     src,
+    isLivePhoto,
     filename: extractFilenameFromUrl(src),
     width,
     height,
@@ -1243,6 +1244,9 @@ const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
 
   const metaLineParts = [mp, dimensions, fileSize].filter(Boolean);
   const formatBadges = [
+    ctx.isLivePhoto
+      ? `<span class="pswp-info-pill pswp-info-pill--live" title="Live Photo"><svg class="pswp-info-live-icn" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="6.8" stroke-dasharray="1.6 1.6"/></svg>LIVE</span>`
+      : "",
     hdr ? `<span class="pswp-info-pill pswp-info-pill--hdr">${escapeHtml(hdr)}</span>` : "",
     format ? `<span class="pswp-info-pill">${escapeHtml(format)}</span>` : "",
   ]

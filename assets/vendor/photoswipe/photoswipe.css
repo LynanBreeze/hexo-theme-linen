@@ -1007,6 +1007,17 @@ img.pswp__img--placeholder {
   color: var(--linen-accent, #a8452e);
 }
 
+.pswp-info-pill--live {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pswp-info-live-icn {
+  display: block;
+  flex-shrink: 0;
+}
+
 .pswp-info-specs {
   display: flex;
   flex-wrap: wrap;
