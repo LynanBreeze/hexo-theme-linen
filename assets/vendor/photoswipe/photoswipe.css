@@ -920,6 +920,10 @@ img.pswp__img--placeholder {
   padding: 10px 11px 6px;
 }
 
+.pswp-info-card-top:last-child {
+  padding-bottom: 10px;
+}
+
 .pswp-info-gear {
   min-width: 0;
   display: flex;
@@ -967,6 +971,10 @@ img.pswp__img--placeholder {
   font-size: 11.5px;
   color: var(--linen-ink-muted, #6f6b64);
   font-variant-numeric: tabular-nums;
+}
+
+.pswp-info-meta-row:first-child {
+  padding-top: 9px;
 }
 
 .pswp-info-meta-items {
