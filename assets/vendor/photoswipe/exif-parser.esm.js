@@ -56,6 +56,47 @@ const hasAsciiAt = (view, offset, expected) => {
   return true;
 };
 
+const containsAscii = (view, start, end, needle) => {
+  const limit = Math.min(view.byteLength, end);
+  const len = needle.length;
+  if (len === 0 || start < 0 || limit - start < len) return false;
+  const first = needle.charCodeAt(0);
+  const maxStart = limit - len;
+  for (let i = start; i <= maxStart; i++) {
+    if (view.getUint8(i) !== first) continue;
+    let matched = true;
+    for (let j = 1; j < len; j++) {
+      if (view.getUint8(i + j) !== needle.charCodeAt(j)) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return true;
+  }
+  return false;
+};
+
+const isHdrTransferCharacteristics = (tc) => tc === 16 || tc === 18; // PQ (ST 2084) or HLG (ARIB STD-B67)
+
+const isHdrIccProfile = (view, start, length) => {
+  const end = Math.min(view.byteLength, start + length);
+  if (start < 0 || end - start < 132) return false;
+  const tagCount = Math.min(view.getUint32(start + 128, false), 256);
+  for (let i = 0; i < tagCount; i++) {
+    const entryPos = start + 132 + i * 12;
+    if (entryPos + 12 > end) break;
+    if (hasAsciiAt(view, entryPos, "cICP")) {
+      const tagOffset = view.getUint32(entryPos + 4, false);
+      const tagSize = view.getUint32(entryPos + 8, false);
+      if (tagSize >= 12 && start + tagOffset + 12 <= end) {
+        const tc = view.getUint8(start + tagOffset + 9);
+        if (isHdrTransferCharacteristics(tc)) return true;
+      }
+    }
+  }
+  return false;
+};
+
 const readTiffValue = (view, tiffStart, type, count, valueOffset, le) => {
   const typeSizes = {
     1: 1, // BYTE
@@ -175,6 +216,59 @@ const formatExposureBias = (ev) => {
   return `${rounded > 0 ? "+" : ""}${rounded} ev`;
 };
 
+const formatAppleIphoneLens = (lensModel, focal35, fNumber) => {
+  if (!lensModel || typeof lensModel !== "string") return "";
+  const match =
+    /^(?:Apple\s+)?iPhone\b.*?\b(front(?:\s+[A-Za-z]+)*|back(?:\s+(?:dual|triple)(?:\s+wide)?)?)\s+camera(?:\s+(\d+(?:\.\d+)?)\s*mm)?(?:\s+f\/(\d+(?:\.\d+)?))?/i.exec(
+      lensModel.trim(),
+    );
+  if (!match) return "";
+
+  const camDesc = match[1].toLowerCase();
+  const lensMm = match[2] ? Number(match[2]) : NaN;
+  const lensAperture = match[3] ? Number(match[3]) : fNumber;
+
+  let cameraName;
+  if (camDesc.startsWith("front")) {
+    cameraName = camDesc.includes("truedepth")
+      ? "Front TrueDepth Camera"
+      : "Front Camera";
+  } else if (camDesc === "back") {
+    cameraName = "Main Camera";
+  } else if (Number.isFinite(lensMm) && lensMm > 0) {
+    if (lensMm <= 3.0) {
+      cameraName = "Ultra Wide Camera";
+    } else if (lensMm >= 7.2) {
+      cameraName = "Telephoto Camera";
+    } else if (
+      lensMm >= 5.8 &&
+      Number.isFinite(lensAperture) &&
+      lensAperture >= 2.0 &&
+      (!Number.isFinite(focal35) || focal35 >= 50)
+    ) {
+      cameraName = "Telephoto Camera";
+    } else {
+      cameraName = "Main Camera";
+    }
+  } else if (Number.isFinite(focal35) && focal35 > 0) {
+    if (focal35 <= 20) cameraName = "Ultra Wide Camera";
+    else if (focal35 >= 50) cameraName = "Telephoto Camera";
+    else cameraName = "Main Camera";
+  } else {
+    cameraName = "Main Camera";
+  }
+
+  const focalText =
+    Number.isFinite(focal35) && focal35 > 0
+      ? formatFocalLength(focal35)
+      : Number.isFinite(lensMm) && lensMm > 0
+        ? formatFocalLength(lensMm)
+        : "";
+  const apertureText = formatAperture(lensAperture);
+  const specs = [focalText, apertureText].filter(Boolean).join(" ");
+  return specs ? `${cameraName} — ${specs}` : cameraName;
+};
+
 const parseExifDate = (dateStr, offsetStr) => {
   if (!dateStr || typeof dateStr !== "string") return "";
   // EXIF format: "YYYY:MM:DD HH:MM:SS"
@@ -234,17 +328,24 @@ const parseTiffBuffer = (view, tiffStart) => {
     camera = make;
   }
 
+  const focal35 = Number(exifIfd[0xa405]);
+  const focalActual = Number(exifIfd[0x920a]);
+  const fNumber = Number(exifIfd[0x829d]);
+
   const lensMake =
     typeof exifIfd[0xa433] === "string" ? exifIfd[0xa433].trim() : "";
   const lensModel =
     typeof exifIfd[0xa434] === "string" ? exifIfd[0xa434].trim() : "";
-  let lens = lensModel;
-  if (lensMake && lensModel) {
-    lens = lensModel.toLowerCase().startsWith(lensMake.toLowerCase())
-      ? lensModel
-      : `${lensMake} ${lensModel}`;
-  } else if (lensMake) {
-    lens = lensMake;
+  const formattedAppleLens = formatAppleIphoneLens(lensModel, focal35, fNumber);
+  let lens = formattedAppleLens || lensModel;
+  if (!formattedAppleLens) {
+    if (lensMake && lensModel) {
+      lens = lensModel.toLowerCase().startsWith(lensMake.toLowerCase())
+        ? lensModel
+        : `${lensMake} ${lensModel}`;
+    } else if (lensMake) {
+      lens = lensMake;
+    }
   }
 
   const isoRaw = exifIfd[0x8827] ?? exifIfd[0x8833];
@@ -254,8 +355,6 @@ const parseTiffBuffer = (view, tiffStart) => {
       ? `ISO ${Math.round(Number(isoVal))}`
       : "";
 
-  const focal35 = Number(exifIfd[0xa405]);
-  const focalActual = Number(exifIfd[0x920a]);
   const focusLength =
     Number.isFinite(focal35) && focal35 > 0
       ? formatFocalLength(focal35)
@@ -269,7 +368,7 @@ const parseTiffBuffer = (view, tiffStart) => {
       ? formatFocalLength(focalActual)
       : "";
 
-  const aperture = formatAperture(Number(exifIfd[0x829d]));
+  const aperture = formatAperture(fNumber);
   const shutterSpeed = formatShutterSpeed(Number(exifIfd[0x829a]));
   const ev =
     exifIfd[0x9204] !== undefined
@@ -338,9 +437,13 @@ const parseTiffBuffer = (view, tiffStart) => {
   };
 };
 
-const findJpegExifOffset = (view) => {
-  if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) return -1;
+const inspectJpeg = (view) => {
+  if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) {
+    return { tiffOffset: -1, isHdr: false };
+  }
   let offset = 2;
+  let tiffOffset = -1;
+  let isHdr = false;
   while (offset + 4 <= view.byteLength) {
     if (view.getUint8(offset) !== 0xff) break;
     while (offset < view.byteLength && view.getUint8(offset) === 0xff) {
@@ -354,54 +457,112 @@ const findJpegExifOffset = (view) => {
     if (offset + 2 > view.byteLength) break;
     const segLen = view.getUint16(offset, false);
     if (segLen < 2) break;
-    if (marker === 0xe1 && hasAsciiAt(view, offset + 2, "Exif\0\0")) {
-      return offset + 8;
+    const segEnd = Math.min(view.byteLength, offset + segLen);
+    if (marker === 0xe1) {
+      if (tiffOffset < 0 && hasAsciiAt(view, offset + 2, "Exif\0\0")) {
+        tiffOffset = offset + 8;
+      } else if (
+        !isHdr &&
+        hasAsciiAt(view, offset + 2, "http://ns.adobe.com/xap/1.0/\0")
+      ) {
+        const xmpStart = offset + 31;
+        if (
+          containsAscii(view, xmpStart, segEnd, "hdrgm:Version") ||
+          containsAscii(view, xmpStart, segEnd, "HDRGainMap")
+        ) {
+          isHdr = true;
+        }
+      }
+    } else if (marker === 0xe2 && !isHdr) {
+      if (hasAsciiAt(view, offset + 2, "urn:iso:std:iso:ts:21496:-1\0")) {
+        isHdr = true;
+      } else if (
+        segLen > 16 &&
+        hasAsciiAt(view, offset + 2, "ICC_PROFILE\0") &&
+        view.getUint8(offset + 14) === 1 &&
+        view.getUint8(offset + 15) === 1
+      ) {
+        if (isHdrIccProfile(view, offset + 16, segEnd - (offset + 16))) {
+          isHdr = true;
+        }
+      }
     }
     offset += segLen;
   }
-  return -1;
+  return { tiffOffset, isHdr };
 };
 
-const findWebpExifOffset = (view) => {
+const inspectWebp = (view) => {
   if (
     view.byteLength < 12 ||
     !hasAsciiAt(view, 0, "RIFF") ||
     !hasAsciiAt(view, 8, "WEBP")
   ) {
-    return -1;
+    return { tiffOffset: -1, isHdr: false };
   }
   let offset = 12;
+  let tiffOffset = -1;
+  let isHdr = false;
   while (offset + 8 <= view.byteLength) {
     const size = view.getUint32(offset + 4, true);
     const dataStart = offset + 8;
-    if (hasAsciiAt(view, offset, "EXIF")) {
+    const dataEnd = Math.min(view.byteLength, dataStart + size);
+    if (tiffOffset < 0 && hasAsciiAt(view, offset, "EXIF")) {
       if (dataStart + 6 <= view.byteLength && hasAsciiAt(view, dataStart, "Exif\0\0")) {
-        return dataStart + 6;
+        tiffOffset = dataStart + 6;
+      } else {
+        tiffOffset = dataStart;
       }
-      return dataStart;
+    } else if (!isHdr && hasAsciiAt(view, offset, "ICCP")) {
+      if (isHdrIccProfile(view, dataStart, dataEnd - dataStart)) {
+        isHdr = true;
+      }
+    } else if (!isHdr && hasAsciiAt(view, offset, "XMP ")) {
+      if (
+        containsAscii(view, dataStart, dataEnd, "hdrgm:Version") ||
+        containsAscii(view, dataStart, dataEnd, "HDRGainMap")
+      ) {
+        isHdr = true;
+      }
     }
     offset = dataStart + size + (size % 2);
   }
-  return -1;
+  return { tiffOffset, isHdr };
 };
 
-const findPngExifOffset = (view) => {
+const inspectPng = (view) => {
   if (
     view.byteLength < 8 ||
     view.getUint32(0, false) !== 0x89504e47 ||
     view.getUint32(4, false) !== 0x0d0a1a0a
   ) {
-    return -1;
+    return { tiffOffset: -1, isHdr: false };
   }
   let offset = 8;
+  let tiffOffset = -1;
+  let isHdr = false;
   while (offset + 12 <= view.byteLength) {
     const len = view.getUint32(offset, false);
-    if (hasAsciiAt(view, offset + 4, "eXIf")) {
-      return offset + 8;
+    if (tiffOffset < 0 && hasAsciiAt(view, offset + 4, "eXIf")) {
+      tiffOffset = offset + 8;
+    } else if (!isHdr && hasAsciiAt(view, offset + 4, "cICP")) {
+      if (len >= 4 && offset + 12 <= view.byteLength) {
+        const tc = view.getUint8(offset + 9);
+        if (isHdrTransferCharacteristics(tc)) {
+          isHdr = true;
+        }
+      }
+    } else if (
+      !isHdr &&
+      (hasAsciiAt(view, offset + 4, "cLLI") || hasAsciiAt(view, offset + 4, "mDCV"))
+    ) {
+      isHdr = true;
+    } else if (hasAsciiAt(view, offset + 4, "IEND")) {
+      break;
     }
     offset += 12 + len;
   }
-  return -1;
+  return { tiffOffset, isHdr };
 };
 
 const readIsoBoxHeader = (view, offset, limit) => {
@@ -428,8 +589,10 @@ const readIsoBoxHeader = (view, offset, limit) => {
   };
 };
 
-const findBmffExifOffset = (view) => {
-  if (view.byteLength < 12 || !hasAsciiAt(view, 4, "ftyp")) return -1;
+const inspectBmff = (view) => {
+  if (view.byteLength < 12 || !hasAsciiAt(view, 4, "ftyp")) {
+    return { tiffOffset: -1, isHdr: false };
+  }
   let offset = 0;
   let metaBox = null;
   while (offset + 8 <= view.byteLength) {
@@ -441,12 +604,13 @@ const findBmffExifOffset = (view) => {
     }
     offset = box.end;
   }
-  if (!metaBox) return -1;
+  if (!metaBox) return { tiffOffset: -1, isHdr: false };
 
   // FullBox: 4 bytes version + flags
   let subOffset = metaBox.dataStart + 4;
   let exifItemId = -1;
   let ilocBox = null;
+  let isHdr = false;
 
   while (subOffset + 8 <= metaBox.end) {
     const sub = readIsoBoxHeader(view, subOffset, metaBox.end);
@@ -471,6 +635,8 @@ const findBmffExifOffset = (view) => {
             const typePos = idPos + (infeVer === 2 ? 2 : 4) + 2;
             if (hasAsciiAt(view, typePos, "Exif")) {
               exifItemId = itemId;
+            } else if (hasAsciiAt(view, typePos, "tmap")) {
+              isHdr = true;
             }
           }
         }
@@ -478,59 +644,110 @@ const findBmffExifOffset = (view) => {
       }
     } else if (sub.type === "iloc") {
       ilocBox = sub;
+    } else if (sub.type === "iprp" && !isHdr) {
+      let iprpPos = sub.dataStart;
+      while (iprpPos + 8 <= sub.end) {
+        const iprpChild = readIsoBoxHeader(view, iprpPos, sub.end);
+        if (!iprpChild) break;
+        if (iprpChild.type === "ipco") {
+          let propPos = iprpChild.dataStart;
+          while (propPos + 8 <= iprpChild.end) {
+            const prop = readIsoBoxHeader(view, propPos, iprpChild.end);
+            if (!prop) break;
+            if (prop.type === "colr") {
+              if (
+                prop.dataStart + 8 <= prop.end &&
+                hasAsciiAt(view, prop.dataStart, "nclx")
+              ) {
+                const tc = view.getUint16(prop.dataStart + 6, false);
+                if (isHdrTransferCharacteristics(tc)) {
+                  isHdr = true;
+                }
+              } else if (
+                prop.dataStart + 4 < prop.end &&
+                (hasAsciiAt(view, prop.dataStart, "prof") ||
+                  hasAsciiAt(view, prop.dataStart, "rICC"))
+              ) {
+                const iccStart = prop.dataStart + 4;
+                if (isHdrIccProfile(view, iccStart, prop.end - iccStart)) {
+                  isHdr = true;
+                }
+              }
+            } else if (prop.type === "clli" || prop.type === "mdcv") {
+              isHdr = true;
+            } else if (prop.type === "auxC" && prop.dataStart + 4 < prop.end) {
+              const urn = readAscii(
+                view,
+                prop.dataStart + 4,
+                prop.end - (prop.dataStart + 4),
+              ).toLowerCase();
+              if (urn.includes("hdrgainmap")) {
+                isHdr = true;
+              }
+            }
+            if (isHdr) break;
+            propPos = prop.end;
+          }
+        }
+        if (isHdr) break;
+        iprpPos = iprpChild.end;
+      }
     }
     subOffset = sub.end;
   }
 
-  if (exifItemId < 0 || !ilocBox) return -1;
+  let tiffOffset = -1;
+  if (exifItemId >= 0 && ilocBox) {
+    const ilocVer = view.getUint8(ilocBox.dataStart);
+    let pos = ilocBox.dataStart + 4;
+    if (pos + 2 <= ilocBox.end) {
+      const sizes1 = view.getUint8(pos++);
+      const sizes2 = view.getUint8(pos++);
+      const offsetSize = (sizes1 >> 4) & 0xf;
+      const lengthSize = sizes1 & 0xf;
+      const baseOffsetSize = (sizes2 >> 4) & 0xf;
+      const indexSize = ilocVer === 1 || ilocVer === 2 ? sizes2 & 0xf : 0;
 
-  const ilocVer = view.getUint8(ilocBox.dataStart);
-  let pos = ilocBox.dataStart + 4;
-  if (pos + 2 > ilocBox.end) return -1;
-  const sizes1 = view.getUint8(pos++);
-  const sizes2 = view.getUint8(pos++);
-  const offsetSize = (sizes1 >> 4) & 0xf;
-  const lengthSize = sizes1 & 0xf;
-  const baseOffsetSize = (sizes2 >> 4) & 0xf;
-  const indexSize = ilocVer === 1 || ilocVer === 2 ? sizes2 & 0xf : 0;
+      const readUintN = (n) => {
+        if (n === 0) return 0;
+        let val = 0;
+        for (let i = 0; i < n; i++) {
+          if (pos >= ilocBox.end) return 0;
+          val = val * 256 + view.getUint8(pos++);
+        }
+        return val;
+      };
 
-  const readUintN = (n) => {
-    if (n === 0) return 0;
-    let val = 0;
-    for (let i = 0; i < n; i++) {
-      if (pos >= ilocBox.end) return 0;
-      val = val * 256 + view.getUint8(pos++);
-    }
-    return val;
-  };
-
-  const itemCount = ilocVer < 2 ? readUintN(2) : readUintN(4);
-  for (let i = 0; i < itemCount && pos < ilocBox.end; i++) {
-    const itemId = ilocVer < 2 ? readUintN(2) : readUintN(4);
-    if (ilocVer === 1 || ilocVer === 2) {
-      readUintN(2); // construction_method
-    }
-    readUintN(2); // data_reference_index
-    const baseOffset = readUintN(baseOffsetSize);
-    const extentCount = readUintN(2);
-    for (let j = 0; j < extentCount; j++) {
-      if (ilocVer === 1 || ilocVer === 2) {
-        readUintN(indexSize);
-      }
-      const extentOffset = readUintN(offsetSize);
-      readUintN(lengthSize);
-      if (itemId === exifItemId && j === 0) {
-        const exifDataOffset = baseOffset + extentOffset;
-        if (exifDataOffset + 4 > view.byteLength) return -1;
-        const tiffHeaderRel = view.getUint32(exifDataOffset, false);
-        const candidate = exifDataOffset + 4 + tiffHeaderRel;
-        if (candidate < view.byteLength) {
-          return candidate;
+      const itemCount = ilocVer < 2 ? readUintN(2) : readUintN(4);
+      for (let i = 0; i < itemCount && pos < ilocBox.end; i++) {
+        const itemId = ilocVer < 2 ? readUintN(2) : readUintN(4);
+        if (ilocVer === 1 || ilocVer === 2) {
+          readUintN(2); // construction_method
+        }
+        readUintN(2); // data_reference_index
+        const baseOffset = readUintN(baseOffsetSize);
+        const extentCount = readUintN(2);
+        for (let j = 0; j < extentCount; j++) {
+          if (ilocVer === 1 || ilocVer === 2) {
+            readUintN(indexSize);
+          }
+          const extentOffset = readUintN(offsetSize);
+          readUintN(lengthSize);
+          if (itemId === exifItemId && j === 0) {
+            const exifDataOffset = baseOffset + extentOffset;
+            if (exifDataOffset + 4 <= view.byteLength) {
+              const tiffHeaderRel = view.getUint32(exifDataOffset, false);
+              const candidate = exifDataOffset + 4 + tiffHeaderRel;
+              if (candidate < view.byteLength) {
+                tiffOffset = candidate;
+              }
+            }
+          }
         }
       }
     }
   }
-  return -1;
+  return { tiffOffset, isHdr };
 };
 
 const detectFormatFromBytes = (view, contentType = "", url = "") => {
@@ -569,18 +786,22 @@ export const parseExifFromArrayBuffer = (buffer, meta = {}) => {
   const view = new DataView(buffer);
   const format = detectFormatFromBytes(view, meta.contentType, meta.url);
 
-  let tiffOffset = -1;
-  if (format === "JPEG") tiffOffset = findJpegExifOffset(view);
-  else if (format === "WebP") tiffOffset = findWebpExifOffset(view);
-  else if (format === "PNG") tiffOffset = findPngExifOffset(view);
+  let inspected = { tiffOffset: -1, isHdr: false };
+  if (format === "JPEG") inspected = inspectJpeg(view);
+  else if (format === "WebP") inspected = inspectWebp(view);
+  else if (format === "PNG") inspected = inspectPng(view);
   else if (format === "AVIF" || format === "HEIF") {
-    tiffOffset = findBmffExifOffset(view);
+    inspected = inspectBmff(view);
   }
 
-  const exif = tiffOffset >= 0 ? parseTiffBuffer(view, tiffOffset) : null;
+  const exif =
+    inspected.tiffOffset >= 0 ? parseTiffBuffer(view, inspected.tiffOffset) : null;
+  const isHdr = Boolean(inspected.isHdr);
   return {
     format,
     fileSize: meta.fileSize || 0,
+    isHdr,
+    hdr: isHdr ? "HDR" : "",
     exif,
   };
 };

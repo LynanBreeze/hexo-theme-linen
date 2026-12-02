@@ -8,9 +8,15 @@ const { pathToFileURL } = require("url");
 const { ROOT_DIR, createMockHexo } = require("./helpers/mock-hexo");
 const registerVendorAssets = require("../scripts/vendor-assets");
 
-function buildSampleTiffBuffer() {
+function buildSampleTiffBuffer(overrides = {}) {
+  const {
+    lensMake = "",
+    lensModel = "Telephoto Camera 100mm f/2.8",
+    focal35 = 100,
+    fNum = [28, 10],
+  } = overrides;
   // Build a valid little-endian TIFF with IFD0 + ExifIFD + GPSIFD
-  const buf = new ArrayBuffer(512);
+  const buf = new ArrayBuffer(768);
   const view = new DataView(buf);
   const bytes = new Uint8Array(buf);
   const writeStr = (offset, str) => {
@@ -44,7 +50,7 @@ function buildSampleTiffBuffer() {
 
   // IFD0 at offset 8: 4 entries (Make, Model, ExifIFD, GPSIFD)
   view.setUint16(8, 4, true);
-  let dataPos = 300;
+  let dataPos = 320;
   const makeOff = dataPos;
   const makeLen = writeStr(dataPos, "Apple");
   dataPos += makeLen;
@@ -53,7 +59,7 @@ function buildSampleTiffBuffer() {
   dataPos += modelLen;
 
   const exifIfdOff = 64;
-  const gpsIfdOff = 210;
+  const gpsIfdOff = 230;
 
   writeEntry(10, 0x010f, 2, makeLen, makeOff);
   writeEntry(22, 0x0110, 2, modelLen, modelOff);
@@ -61,13 +67,14 @@ function buildSampleTiffBuffer() {
   writeEntry(46, 0x8825, 4, 1, gpsIfdOff);
   view.setUint32(58, 0, true);
 
-  // ExifIFD at offset 64: 9 entries
-  view.setUint16(exifIfdOff, 9, true);
+  // ExifIFD at offset 64: 9 or 10 entries
+  const exifEntryCount = lensMake ? 10 : 9;
+  view.setUint16(exifIfdOff, exifEntryCount, true);
   const expOff = dataPos;
   writeRational(expOff, 1, 638);
   dataPos += 8;
   const fnumOff = dataPos;
-  writeRational(fnumOff, 28, 10);
+  writeRational(fnumOff, fNum[0], fNum[1]);
   dataPos += 8;
   const evOff = dataPos;
   writeSRational(evOff, 0, 10);
@@ -76,8 +83,15 @@ function buildSampleTiffBuffer() {
   const dateLen = writeStr(dataPos, "2026:11:30 12:35:33");
   dataPos += dateLen;
   const lensOff = dataPos;
-  const lensLen = writeStr(dataPos, "Telephoto Camera 100mm f/2.8");
+  const lensLen = writeStr(dataPos, lensModel);
   dataPos += lensLen;
+  let lensMakeOff = 0;
+  let lensMakeLen = 0;
+  if (lensMake) {
+    lensMakeOff = dataPos;
+    lensMakeLen = writeStr(dataPos, lensMake);
+    dataPos += lensMakeLen;
+  }
 
   let e = exifIfdOff + 2;
   writeEntry(e, 0x829a, 5, 1, expOff); e += 12; // ExposureTime
@@ -87,7 +101,10 @@ function buildSampleTiffBuffer() {
   writeEntry(e, 0x9204, 10, 1, evOff); e += 12; // ExposureBiasValue
   writeEntry(e, 0x9207, 3, 1, 5); e += 12; // MeteringMode: Multi-segment
   writeEntry(e, 0xa403, 3, 1, 0); e += 12; // WhiteBalance: Auto
-  writeEntry(e, 0xa405, 3, 1, 100); e += 12; // FocalLengthIn35mmFormat
+  writeEntry(e, 0xa405, 3, 1, focal35); e += 12; // FocalLengthIn35mmFormat
+  if (lensMake) {
+    writeEntry(e, 0xa433, 2, lensMakeLen, lensMakeOff); e += 12; // LensMake
+  }
   writeEntry(e, 0xa434, 2, lensLen, lensOff); e += 12; // LensModel
   view.setUint32(e, 0, true);
 
@@ -150,6 +167,83 @@ function wrapInWebpExif(tiffBytes) {
   view.setUint32(16, tiffBytes.length, true);
   out.set(tiffBytes, 20);
   return out.buffer;
+}
+
+function makeIsoBox(type, payload) {
+  const body = payload instanceof Uint8Array ? payload : new Uint8Array(payload || 0);
+  const out = new Uint8Array(8 + body.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, out.length, false);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(body, 8);
+  return out;
+}
+
+function concatBytes(...arrays) {
+  const total = arrays.reduce((sum, arr) => sum + arr.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const arr of arrays) {
+    out.set(arr, pos);
+    pos += arr.length;
+  }
+  return out;
+}
+
+function buildSampleAvif({ tc = 13, includeTmap = false, includeAuxGainMap = false, includeClli = false } = {}) {
+  const ftypPayload = new Uint8Array([
+    0x61, 0x76, 0x69, 0x66, // major_brand: avif
+    0x00, 0x00, 0x00, 0x00, // minor_version
+    0x61, 0x76, 0x69, 0x66, // compatible: avif
+    0x6d, 0x69, 0x66, 0x31, // compatible: mif1
+  ]);
+  const ftyp = makeIsoBox("ftyp", ftypPayload);
+
+  const metaChildren = [];
+
+  if (includeTmap) {
+    // infe v2 with item_type "tmap"
+    const infePayload = new Uint8Array([
+      0x02, 0x00, 0x00, 0x00, // version=2, flags=0
+      0x00, 0x02, // item_id=2
+      0x00, 0x00, // item_protection_index=0
+      0x74, 0x6d, 0x61, 0x70, // item_type="tmap"
+      0x00, // item_name=""
+    ]);
+    const infe = makeIsoBox("infe", infePayload);
+    const iinfHeader = new Uint8Array([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]);
+    metaChildren.push(makeIsoBox("iinf", concatBytes(iinfHeader, infe)));
+  }
+
+  const ipcoChildren = [];
+  if (tc !== null) {
+    const colrPayload = new Uint8Array(11);
+    const colrView = new DataView(colrPayload.buffer);
+    colrPayload.set([0x6e, 0x63, 0x6c, 0x78], 0); // "nclx"
+    colrView.setUint16(4, tc === 16 || tc === 18 ? 9 : 1, false); // cp: BT.2020 or BT.709
+    colrView.setUint16(6, tc, false); // transfer_characteristics
+    colrView.setUint16(8, tc === 16 || tc === 18 ? 9 : 1, false); // mc
+    colrPayload[10] = 0x80; // full_range=1
+    ipcoChildren.push(makeIsoBox("colr", colrPayload));
+  }
+  if (includeAuxGainMap) {
+    const urn = "urn:com:apple:photo:2020:aux:hdrgainmap\0";
+    const auxPayload = new Uint8Array(4 + urn.length);
+    for (let i = 0; i < urn.length; i++) auxPayload[4 + i] = urn.charCodeAt(i);
+    ipcoChildren.push(makeIsoBox("auxC", auxPayload));
+  }
+  if (includeClli) {
+    ipcoChildren.push(makeIsoBox("clli", new Uint8Array([0x03, 0xe8, 0x01, 0x90])));
+  }
+
+  if (ipcoChildren.length > 0) {
+    const ipco = makeIsoBox("ipco", concatBytes(...ipcoChildren));
+    metaChildren.push(makeIsoBox("iprp", ipco));
+  }
+
+  const metaFullBoxHeader = new Uint8Array(4); // version=0, flags=0
+  const meta = makeIsoBox("meta", concatBytes(metaFullBoxHeader, ...metaChildren));
+  return concatBytes(ftyp, meta).buffer;
 }
 
 describe("PhotoSwipe EXIF Parser & Info Panel", () => {
@@ -233,6 +327,10 @@ describe("PhotoSwipe EXIF Parser & Info Panel", () => {
     assert.ok(initJs.includes('name: "info-button"'));
     assert.ok(initJs.includes('name: "info-panel"'));
     assert.ok(initJs.includes('import("./photoswipe/exif-parser.esm.js")'));
+    assert.ok(initJs.includes("parsed.isHdr"));
+    assert.ok(initJs.includes('lightbox.on("bgClickAction"'));
+    assert.ok(initJs.includes('lightbox.on("imageClickAction"'));
+    assert.ok(initJs.includes('lightbox.on("tapAction"'));
 
     const pswpCss = fs.readFileSync(
       path.join(ROOT_DIR, "assets/vendor/photoswipe/photoswipe.css"),
@@ -249,5 +347,157 @@ describe("PhotoSwipe EXIF Parser & Info Panel", () => {
       "utf8",
     );
     assert.ok(captionCss.includes(".pswp.pswp--info-open .pswp__custom-caption"));
+  });
+
+  it("detects HDR in AVIF (nclx PQ/HLG, tmap, auxC gainmap, clli), PNG cICP, and JPEG XMP gainmap", async () => {
+    const modUrl = pathToFileURL(
+      path.join(ROOT_DIR, "assets/vendor/photoswipe/exif-parser.esm.js"),
+    ).href;
+    const { parseExifFromArrayBuffer } = await import(modUrl);
+
+    const avifPq = parseExifFromArrayBuffer(buildSampleAvif({ tc: 16 }), {
+      url: "https://cdn.example.com/photo-pq.avif",
+    });
+    assert.equal(avifPq.format, "AVIF");
+    assert.equal(avifPq.isHdr, true);
+    assert.equal(avifPq.hdr, "HDR");
+
+    const avifHlg = parseExifFromArrayBuffer(buildSampleAvif({ tc: 18 }), {
+      url: "https://cdn.example.com/photo-hlg.avif",
+    });
+    assert.equal(avifHlg.format, "AVIF");
+    assert.equal(avifHlg.isHdr, true);
+    assert.equal(avifHlg.hdr, "HDR");
+
+    const avifSdr = parseExifFromArrayBuffer(buildSampleAvif({ tc: 13 }), {
+      url: "https://cdn.example.com/photo-sdr.avif",
+    });
+    assert.equal(avifSdr.format, "AVIF");
+    assert.equal(avifSdr.isHdr, false);
+    assert.equal(avifSdr.hdr, "");
+
+    const avifTmap = parseExifFromArrayBuffer(
+      buildSampleAvif({ tc: 13, includeTmap: true }),
+    );
+    assert.equal(avifTmap.isHdr, true);
+    assert.equal(avifTmap.hdr, "HDR");
+
+    const avifAux = parseExifFromArrayBuffer(
+      buildSampleAvif({ tc: 13, includeAuxGainMap: true }),
+    );
+    assert.equal(avifAux.isHdr, true);
+    assert.equal(avifAux.hdr, "HDR");
+
+    const avifClli = parseExifFromArrayBuffer(
+      buildSampleAvif({ tc: null, includeClli: true }),
+    );
+    assert.equal(avifClli.isHdr, true);
+    assert.equal(avifClli.hdr, "HDR");
+
+    // PNG with cICP PQ chunk
+    const pngSig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const cicpChunk = new Uint8Array([
+      0x00, 0x00, 0x00, 0x04, // length = 4
+      0x63, 0x49, 0x43, 0x50, // "cICP"
+      9, 16, 0, 1, // BT.2020, PQ, RGB, full range
+      0x00, 0x00, 0x00, 0x00, // CRC placeholder
+    ]);
+    const pngHdr = parseExifFromArrayBuffer(concatBytes(pngSig, cicpChunk).buffer);
+    assert.equal(pngHdr.format, "PNG");
+    assert.equal(pngHdr.isHdr, true);
+    assert.equal(pngHdr.hdr, "HDR");
+
+    // JPEG with Ultra HDR XMP gainmap vs SDR JPEG
+    const xmpPrefix = "http://ns.adobe.com/xap/1.0/\0";
+    const xmpBody = '<rdf:Description hdrgm:Version="1.0"/>';
+    const xmpPayload = new TextEncoder().encode(xmpPrefix + xmpBody);
+    const app1Len = 2 + xmpPayload.length;
+    const jpegHdrBytes = new Uint8Array(2 + 2 + app1Len + 2);
+    const jpegView = new DataView(jpegHdrBytes.buffer);
+    jpegView.setUint16(0, 0xffd8, false);
+    jpegView.setUint16(2, 0xffe1, false);
+    jpegView.setUint16(4, app1Len, false);
+    jpegHdrBytes.set(xmpPayload, 6);
+    jpegView.setUint16(6 + xmpPayload.length, 0xffd9, false);
+
+    const jpegHdr = parseExifFromArrayBuffer(jpegHdrBytes.buffer);
+    assert.equal(jpegHdr.format, "JPEG");
+    assert.equal(jpegHdr.isHdr, true);
+    assert.equal(jpegHdr.hdr, "HDR");
+
+    const jpegSdr = parseExifFromArrayBuffer(wrapInJpegApp1(buildSampleTiffBuffer()));
+    assert.equal(jpegSdr.isHdr, false);
+    assert.equal(jpegSdr.hdr, "");
+  });
+
+  it("formats raw Apple iPhone EXIF LensModel into Photos-style camera names", async () => {
+    const modUrl = pathToFileURL(
+      path.join(ROOT_DIR, "assets/vendor/photoswipe/exif-parser.esm.js"),
+    ).href;
+    const { parseExifFromArrayBuffer } = await import(modUrl);
+
+    const cases = [
+      {
+        opts: {
+          lensMake: "Apple",
+          lensModel: "iPhone 17 Pro Max back triple camera 6.765mm f/1.78",
+          focal35: 24,
+          fNum: [178, 100],
+        },
+        expected: "Main Camera — 24 mm ƒ1.78",
+      },
+      {
+        opts: {
+          lensMake: "Apple",
+          lensModel: "iPhone 17 Pro Max back triple camera 6.765mm f/1.78",
+          focal35: 48,
+          fNum: [178, 100],
+        },
+        expected: "Main Camera — 48 mm ƒ1.78",
+      },
+      {
+        opts: {
+          lensMake: "Apple",
+          lensModel: "iPhone 17 Pro Max back triple camera 2.22mm f/2.2",
+          focal35: 13,
+          fNum: [22, 10],
+        },
+        expected: "Ultra Wide Camera — 13 mm ƒ2.2",
+      },
+      {
+        opts: {
+          lensMake: "Apple",
+          lensModel: "iPhone 17 Pro Max back triple camera 15.66mm f/2.8",
+          focal35: 100,
+          fNum: [28, 10],
+        },
+        expected: "Telephoto Camera — 100 mm ƒ2.8",
+      },
+      {
+        opts: {
+          lensMake: "Apple",
+          lensModel: "iPhone 16 Pro front TrueDepth camera 2.69mm f/1.9",
+          focal35: 23,
+          fNum: [19, 10],
+        },
+        expected: "Front TrueDepth Camera — 23 mm ƒ1.9",
+      },
+      {
+        opts: {
+          lensMake: "Apple",
+          lensModel: "iPhone 11 Pro back triple camera 6mm f/2.0",
+          focal35: 52,
+          fNum: [20, 10],
+        },
+        expected: "Telephoto Camera — 52 mm ƒ2",
+      },
+    ];
+
+    for (const { opts, expected } of cases) {
+      const res = parseExifFromArrayBuffer(
+        wrapInJpegApp1(buildSampleTiffBuffer(opts)),
+      );
+      assert.equal(res.exif.lens, expected);
+    }
   });
 });

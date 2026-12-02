@@ -1203,7 +1203,10 @@ const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
     return ext === "JPG" ? "JPEG" : ext;
   })();
   const format = (parsed && parsed.format) || extFallback;
-  const hdr = fallback.hdr || "";
+  const hdr =
+    (parsed && (parsed.hdr || (parsed.isHdr ? "HDR" : ""))) ||
+    fallback.hdr ||
+    "";
 
   let location = fallback.location;
   if (!location && real.gps) {
@@ -1549,6 +1552,27 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "i" || event.key === "I") {
     event.preventDefault();
     setInfoPanelOpen(!isInfoPanelOpen);
+  }
+});
+
+lightbox.on("bgClickAction", (event) => {
+  if (isInfoPanelOpen) {
+    event.preventDefault();
+    setInfoPanelOpen(false);
+  }
+});
+
+lightbox.on("imageClickAction", (event) => {
+  if (isInfoPanelOpen) {
+    event.preventDefault();
+    setInfoPanelOpen(false);
+  }
+});
+
+lightbox.on("tapAction", (event) => {
+  if (isInfoPanelOpen) {
+    event.preventDefault();
+    setInfoPanelOpen(false);
   }
 });
 
