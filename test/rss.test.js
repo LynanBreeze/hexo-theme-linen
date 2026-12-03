@@ -344,6 +344,15 @@ describe("scripts/rss.js", () => {
     });
     assert.ok(out.data.includes('id="fn-1"'), "RSS should preserve rendered footnotes");
     assert.ok(out.data.includes("这是脚注内容"));
+    assert.ok(
+      out.data.includes("<sup>[1]</sup>"),
+      "RSS should render footnote reference as plain superscript without link",
+    );
+    assert.ok(
+      !out.data.includes("footnote-href"),
+      "RSS must strip footnote reference links",
+    );
+    assert.ok(!out.data.includes("footnote-backref"), "RSS must strip footnote backref SVG icon");
     assert.ok(out.data.includes("<math "), "RSS should preserve MathML from KaTeX");
     assert.ok(!out.data.includes("katex-html"), "RSS must strip CSS-dependent katex-html");
     assert.ok(!out.data.includes("lazyload-outer-wrap"), "RSS must not include lazyload wrappers");

@@ -369,7 +369,15 @@ function sanitizeHtmlForRss(html, siteUrl, root, configUrl, postUrl, replacement
   out = out
     .replace(/<div\s+class=["']copy-btn["']><\/div>/gi, "")
     .replace(/<div\s+class=["']fold-toggle["']><\/div>/gi, "")
-    .replace(/<div\s+id=["']gitalk-initiator["']><\/div>/gi, "");
+    .replace(/<div\s+id=["']gitalk-initiator["']><\/div>/gi, "")
+    .replace(
+      /<a\b[^>]*\bclass=["'][^"']*\bfootnote-backref\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi,
+      "",
+    )
+    .replace(
+      /<sup\b[^>]*\bclass=["'][^"']*\bfootnote-anchor-wrap\b[^"']*["'][^>]*>\s*<a\b[^>]*>([\s\S]*?)<\/a>\s*<\/sup>/gi,
+      (_, label) => `<sup>[${escape(stripHtml(label))}]</sup>`,
+    );
   out = replaceLivePhotoIframes(out, configUrl || siteUrl, replacements);
   out = replaceSharedLinkCards(out, configUrl || siteUrl);
   out = out.replace(/<iframe[\s\S]*?<\/iframe>/gi, "");
