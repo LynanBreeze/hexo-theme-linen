@@ -1,0 +1,104 @@
+@use "../vars.scss" as *;
+
+.image-float {
+  display: flow-root;
+  margin-top: 1.2em;
+  margin-bottom: 1.2em;
+
+  > p {
+    margin-top: 0;
+    margin-bottom: 1.2em;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  .image-float-media {
+    float: left;
+    width: var(--float-width, 42%);
+    max-width: var(--float-max-width, 320px);
+    margin: 0.35em 1.5em var(--float-margin-bottom, 0.5em) 0;
+  }
+
+  &.is-right .image-float-media {
+    float: right;
+    margin: 0.35em 0 var(--float-margin-bottom, 0.5em) 1.25em;
+  }
+}
+
+.image-float-media {
+  box-sizing: border-box;
+
+  &:has(.caption) {
+    --float-margin-bottom: 0.35em;
+  }
+
+  &.is-standalone {
+    width: var(--float-width, 42%);
+    max-width: var(--float-max-width, 320px);
+
+    &.is-left {
+      float: left;
+      margin: 0.35em 1.5em var(--float-margin-bottom, 0.5em) 0;
+    }
+
+    &.is-right {
+      float: right;
+      margin: 0.35em 0 var(--float-margin-bottom, 0.5em) 1.25em;
+    }
+  }
+
+  .caption {
+    line-height: 1.4;
+  }
+
+  .image-float-item {
+    display: block;
+
+    & + .image-float-item {
+      margin-top: 0.75em;
+    }
+  }
+
+  .lazyload-outer-wrap {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .gallery-item,
+  .lazyload-wrap {
+    display: block;
+    width: 100%;
+  }
+
+  img,
+  video,
+  iframe {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .image-float {
+    .image-float-media,
+    &.is-right .image-float-media {
+      float: none;
+      width: 100%;
+      max-width: min(100%, var(--float-max-width, 100%));
+      margin: 0 auto 1em;
+    }
+  }
+
+  .image-float-media.is-standalone {
+    &.is-left,
+    &.is-right {
+      float: none;
+      width: 100%;
+      max-width: min(100%, var(--float-max-width, 100%));
+      margin: 0 auto 1em;
+    }
+  }
+}

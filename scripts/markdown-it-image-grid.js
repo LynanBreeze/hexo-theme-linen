@@ -84,7 +84,7 @@ hexo.extend.filter.register(
 
       const formatedContent = transformOutsideCodeFences(data.content, (chunk) =>
         chunk.replace(
-          /:::image-grid(?:\s+([\w-]+))?([\s\S]*?):::/g,
+          /^[ \t]*:::image-grid(?:[ \t]+([\w-]+))?[ \t]*\r?\n([\s\S]*?)^[ \t]*:::[ \t]*$/gm,
           (match, grid, content) => {
             const gridClass = grid ? ` ${grid}` : "";
             const lines = content

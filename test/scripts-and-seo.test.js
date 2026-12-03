@@ -462,6 +462,111 @@ describe("SEO, Date Helper, HoverTexts, ImageGrid & Archive Fixes", () => {
     );
   });
 
+  it("markdown-it-image-float.js renders wrapped and standalone float containers and skips code fences", () => {
+    const hexo = createMockHexo({
+      render: {
+        renderSync: ({ text }) => {
+          return text
+            .split(/\n{2,}/)
+            .map((block) => {
+              const trimmed = block.trim();
+              const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+              if (imgMatch) return `<p><img src="${imgMatch[2]}" alt="${imgMatch[1]}"></p>`;
+              return `<p>${trimmed}</p>`;
+            })
+            .join("\n\n");
+        },
+      },
+    });
+    loadHexoScript("scripts/markdown-it-image-float.js", hexo);
+    const filter = hexo._filters.before_post_render[0];
+
+    const data = {
+      content: [
+        ":::image-float right width=42% max-width=320px",
+        "![Sunset](/sunset.jpg)",
+        "",
+        "First wrapped paragraph.",
+        "",
+        "Second wrapped paragraph.",
+        ":::",
+        "",
+        ":::image-float left 35% 280px",
+        "![Portrait](/portrait.jpg)",
+        ":::",
+        "",
+        "```markdown",
+        ":::image-float right width=40%",
+        "![Fenced](/fenced.jpg)",
+        "",
+        "Should stay raw.",
+        ":::",
+        "```",
+      ].join("\n"),
+    };
+
+    filter.call(hexo, data);
+
+    assert.ok(
+      data.content.includes(
+        '<div class="image-float is-right" style="--float-width: 42%; --float-max-width: 320px;">',
+      ),
+      "Wrapped float container should emit position class and CSS custom properties",
+    );
+    assert.ok(
+      data.content.includes(
+        '<div class="image-float-media"><span class="image-float-item"><img src="/sunset.jpg" alt="Sunset"></span></div>\n<p>First wrapped paragraph.</p>\n<p>Second wrapped paragraph.</p></div>',
+      ),
+      "Wrapped float container should compact blank lines between body paragraphs",
+    );
+    assert.ok(
+      data.content.includes(
+        '<div class="image-float-media is-standalone is-left" style="--float-width: 35%; --float-max-width: 280px;"><span class="image-float-item"><img src="/portrait.jpg" alt="Portrait"></span></div>',
+      ),
+      "Standalone float container should support positional width and max-width shorthands",
+    );
+    assert.ok(
+      data.content.includes("```markdown\n:::image-float right width=40%\n![Fenced](/fenced.jpg)"),
+      "Fenced code block containing :::image-float must remain untouched",
+    );
+
+    // Invalid CSS length values must be ignored
+    const unsafeData = {
+      content: [
+        ":::image-float right width=40%;color:red max-width=calc(100%)",
+        "![Safe](/safe.jpg)",
+        "",
+        "Safe body.",
+        ":::",
+      ].join("\n"),
+    };
+    filter.call(hexo, unsafeData);
+    assert.ok(
+      unsafeData.content.includes('<div class="image-float is-right">'),
+      "Invalid CSS length arguments must be ignored without injecting inline styles",
+    );
+
+    // Media placed after leading prose paragraphs should also be supported
+    const midMediaData = {
+      content: [
+        ":::image-float right width=42% max-width=320px",
+        "Intro paragraph above the floated image.",
+        "",
+        "![Mid](/mid.jpg)",
+        "",
+        "Following paragraph wraps beside the image.",
+        ":::",
+      ].join("\n"),
+    };
+    filter.call(hexo, midMediaData);
+    assert.ok(
+      midMediaData.content.includes(
+        '<div class="image-float is-right" style="--float-width: 42%; --float-max-width: 320px;"><p>Intro paragraph above the floated image.</p>\n<div class="image-float-media"><span class="image-float-item"><img src="/mid.jpg" alt="Mid"></span></div>\n<p>Following paragraph wraps beside the image.</p></div>',
+      ),
+      "Media placed after leading prose inside :::image-float should float at its position",
+    );
+  });
+
   it("site-info.ejs links to /archives/#archives and archive.ejs uses category.path while filtering hide.archive", () => {
     const sitePosts = [
       {
