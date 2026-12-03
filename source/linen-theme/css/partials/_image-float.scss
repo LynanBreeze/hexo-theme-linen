@@ -66,9 +66,12 @@
     margin-bottom: 0;
   }
 
-  .gallery-item,
-  .lazyload-wrap {
+  .gallery-item {
     display: block;
+    width: 100%;
+  }
+
+  .lazyload-wrap {
     width: 100%;
   }
 
