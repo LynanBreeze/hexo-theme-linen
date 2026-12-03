@@ -565,6 +565,36 @@ describe("SEO, Date Helper, HoverTexts, ImageGrid & Archive Fixes", () => {
       ),
       "Media placed after leading prose inside :::image-float should float at its position",
     );
+
+    // Mobile-specific width attribute (including 100% full-width fallback)
+    const mobileWidthData = {
+      content: [
+        ":::image-float right width=42% max-width=320px mobile-width=38%",
+        "![M1](/m1.jpg)",
+        "",
+        "Mobile custom width.",
+        ":::",
+        "",
+        ":::image-float left width=40% mw=100%",
+        "![M2](/m2.jpg)",
+        "",
+        "Mobile full width.",
+        ":::",
+      ].join("\n"),
+    };
+    filter.call(hexo, mobileWidthData);
+    assert.ok(
+      mobileWidthData.content.includes(
+        '<div class="image-float is-right has-mobile-width" style="--float-width: 42%; --float-max-width: 320px; --float-mobile-width: 38%;">',
+      ),
+      "mobile-width should emit has-mobile-width class and --float-mobile-width variable",
+    );
+    assert.ok(
+      mobileWidthData.content.includes(
+        '<div class="image-float is-left has-mobile-width is-mobile-full" style="--float-width: 40%; --float-mobile-width: 100%;">',
+      ),
+      "mw=100% should emit is-mobile-full class for stacked full-width mobile layout",
+    );
   });
 
   it("site-info.ejs links to /archives/#archives and archive.ejs uses category.path while filtering hide.archive", () => {

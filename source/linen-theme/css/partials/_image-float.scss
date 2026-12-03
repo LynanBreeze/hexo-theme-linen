@@ -8,6 +8,7 @@
   > p {
     margin-top: 0;
     margin-bottom: 1.2em;
+    hyphens: auto;
   }
 
   > :last-child {
@@ -17,7 +18,7 @@
   .image-float-media {
     float: left;
     width: var(--float-width, 42%);
-    max-width: var(--float-max-width, 320px);
+    max-width: min(var(--float-max-width, 320px), calc(100% - 11em));
     margin: 0.35em 1.5em var(--float-margin-bottom, 0.5em) 0;
   }
 
@@ -36,7 +37,7 @@
 
   &.is-standalone {
     width: var(--float-width, 42%);
-    max-width: var(--float-max-width, 320px);
+    max-width: min(var(--float-max-width, 320px), calc(100% - 11em));
 
     &.is-left {
       float: left;
@@ -85,6 +86,54 @@
 }
 
 @media (max-width: 640px) {
+  .image-float {
+    .image-float-media {
+      margin: 0.3em 1em var(--float-margin-bottom, 0.5em) 0;
+    }
+
+    &.is-right .image-float-media {
+      margin: 0.3em 0 var(--float-margin-bottom, 0.5em) 0.85em;
+    }
+
+    &.has-mobile-width .image-float-media {
+      width: var(--float-mobile-width);
+      max-width: min(100%, var(--float-max-width, 100%));
+    }
+
+    &.is-mobile-full .image-float-media,
+    &.is-mobile-full.is-right .image-float-media {
+      float: none;
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto 1em;
+    }
+  }
+
+  .image-float-media.is-standalone {
+    &.is-left {
+      margin: 0.3em 1em var(--float-margin-bottom, 0.5em) 0;
+    }
+
+    &.is-right {
+      margin: 0.3em 0 var(--float-margin-bottom, 0.5em) 0.85em;
+    }
+
+    &.has-mobile-width {
+      width: var(--float-mobile-width);
+      max-width: min(100%, var(--float-max-width, 100%));
+    }
+
+    &.is-mobile-full.is-left,
+    &.is-mobile-full.is-right {
+      float: none;
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto 1em;
+    }
+  }
+}
+
+@media (max-width: 360px) {
   .image-float {
     .image-float-media,
     &.is-right .image-float-media {

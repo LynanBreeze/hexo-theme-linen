@@ -36,6 +36,7 @@ hexo.extend.filter.register(
         let position = "left";
         let width = "";
         let maxWidth = "";
+        let mobileWidth = "";
 
         for (const token of tokens) {
           const lower = token.toLowerCase();
@@ -44,13 +45,22 @@ hexo.extend.filter.register(
             continue;
           }
 
-          const kvMatch = token.match(/^(width|w|max-width|maxwidth|max)=(.+)$/i);
+          const kvMatch = token.match(
+            /^(width|w|max-width|maxwidth|max|mobile-width|mobilewidth|m-width|mw)=(.+)$/i,
+          );
           if (kvMatch) {
             const key = kvMatch[1].toLowerCase();
             const val = kvMatch[2].trim();
             if (!isValidCssLength(val)) continue;
             if (key === "width" || key === "w") {
               width = val;
+            } else if (
+              key === "mobile-width" ||
+              key === "mobilewidth" ||
+              key === "m-width" ||
+              key === "mw"
+            ) {
+              mobileWidth = val;
             } else {
               maxWidth = val;
             }
@@ -66,7 +76,7 @@ hexo.extend.filter.register(
           }
         }
 
-        return { position, width, maxWidth };
+        return { position, width, maxWidth, mobileWidth };
       };
 
       // Collapse blank lines outside <pre> so CommonMark / marked keeps the outer <div> intact.
@@ -128,7 +138,7 @@ hexo.extend.filter.register(
         chunk.replace(
           /^[ \t]*:::image-float([^\r\n]*)\r?\n([\s\S]*?)^[ \t]*:::[ \t]*$/gm,
           (match, rawArgs, content) => {
-            const { position, width, maxWidth } = parseHeaderArgs(rawArgs);
+            const { position, width, maxWidth, mobileWidth } = parseHeaderArgs(rawArgs);
             const rawLines = content.split(/\r?\n/);
 
             const segments = [];
@@ -188,10 +198,20 @@ hexo.extend.filter.register(
             const styleVars = [];
             if (width) styleVars.push(`--float-width: ${width}`);
             if (maxWidth) styleVars.push(`--float-max-width: ${maxWidth}`);
+            if (mobileWidth) styleVars.push(`--float-mobile-width: ${mobileWidth}`);
             const styleAttr = styleVars.length ? ` style="${styleVars.join("; ")};"` : "";
 
+            const extraClasses = [];
+            if (mobileWidth) {
+              extraClasses.push("has-mobile-width");
+              if (mobileWidth === "100%") {
+                extraClasses.push("is-mobile-full");
+              }
+            }
+            const extraClassStr = extraClasses.length ? ` ${extraClasses.join(" ")}` : "";
+
             if (!hasProse && segments.length === 1 && segments[0].type === "media") {
-              return `<div class="image-float-media is-standalone is-${position}"${styleAttr}>${segments[0].items.join("")}</div>`;
+              return `<div class="image-float-media is-standalone is-${position}${extraClassStr}"${styleAttr}>${segments[0].items.join("")}</div>`;
             }
 
             const innerHtml = segments
@@ -208,7 +228,7 @@ hexo.extend.filter.register(
               })
               .join("\n");
 
-            return `<div class="image-float is-${position}"${styleAttr}>${innerHtml}</div>`;
+            return `<div class="image-float is-${position}${extraClassStr}"${styleAttr}>${innerHtml}</div>`;
           },
         ),
       );
