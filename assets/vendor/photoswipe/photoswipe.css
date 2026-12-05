@@ -667,6 +667,10 @@ img.pswp__img--placeholder {
     background-color 180ms var(--linen-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
+.pswp__button--close:hover,
+.pswp__button--zoom:hover,
+.pswp__button--info-button:hover,
+.pswp__button--arrow:hover,
 .pswp__button--close:focus,
 .pswp__button--zoom:focus,
 .pswp__button--info-button:focus,
