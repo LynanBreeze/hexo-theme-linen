@@ -263,22 +263,38 @@
     syncGiscusTheme(e && e.detail && e.detail.theme);
   });
 
+  function isDesktopViewport() {
+    if (typeof window.matchMedia === "function") {
+      return window.matchMedia("(min-width: 768px)").matches;
+    }
+    var viewportWidth =
+      window.innerWidth ||
+      (document.documentElement && document.documentElement.clientWidth) ||
+      0;
+    return viewportWidth >= 768;
+  }
+
   function initObserver() {
     if (typeof IntersectionObserver !== "function") {
       loadGiscus();
       return;
     }
+    var onScroll = null;
+    var rootMargin = isDesktopViewport() ? "600px 0px" : "400px 0px";
     var observer = new IntersectionObserver(
       function (entries, obs) {
         for (var i = 0; i < entries.length; i++) {
           if (entries[i].isIntersecting) {
             loadGiscus();
             obs.disconnect();
+            if (onScroll && typeof window.removeEventListener === "function") {
+              window.removeEventListener("scroll", onScroll);
+            }
             return;
           }
         }
       },
-      { rootMargin: "200px 0px" },
+      { rootMargin: rootMargin },
     );
 
     var initiator = document.getElementById("gitalk-initiator");
@@ -287,11 +303,10 @@
     }
     observer.observe(container);
 
-    // Also load once the reader has scrolled past 1.5 viewports, even if
-    // the #gitalk-initiator sentinel (inserted after the 3rd h2) has not
-    // come into view yet, e.g. when sections between headings are long.
+    // Also load once the reader has scrolled far enough into the article:
+    // desktop >= 768px: 0.6 viewports (capped at 500px); mobile: 0.9 viewports.
     // loadGiscus() is guarded by `loaded`, so this can never double-load.
-    var onScroll = function () {
+    onScroll = function () {
       var viewportHeight =
         window.innerHeight || document.documentElement.clientHeight || 0;
       var scrollY =
@@ -299,14 +314,19 @@
         window.pageYOffset ||
         (document.documentElement && document.documentElement.scrollTop) ||
         0;
-      if (viewportHeight > 0 && scrollY > viewportHeight * 1.5) {
+      var threshold = isDesktopViewport()
+        ? Math.min(viewportHeight * 0.6, 500)
+        : viewportHeight * 0.9;
+      if (viewportHeight > 0 && scrollY > threshold) {
         loadGiscus();
-        window.removeEventListener("scroll", onScroll);
+        if (typeof window.removeEventListener === "function") {
+          window.removeEventListener("scroll", onScroll);
+        }
         observer.disconnect();
       }
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    // The page may already be past 1.5 viewports on load (restored scroll, anchor).
+    // The page may already be past the threshold on load (restored scroll, anchor).
     onScroll();
   }
 
