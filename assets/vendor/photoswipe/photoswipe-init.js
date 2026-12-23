@@ -1010,7 +1010,20 @@ const infoLabels = () =>
         loading: "正在读取 EXIF…",
         empty: "未检测到 EXIF 信息",
         wb: "白平衡",
+        wbPrefix: "白平衡",
+        whiteBalanceModes: {
+          Auto: "自动",
+          Manual: "手动",
+        },
         metering: "测光",
+        meteringModes: {
+          Average: "平均测光",
+          "Center-weighted": "中央重点",
+          Spot: "点测光",
+          "Multi-spot": "多点测光",
+          "Multi-segment": "多区测光",
+          Partial: "局部测光",
+        },
         colorSpace: "色彩空间",
         software: "软件",
         mapHint: "在地图中查看",
@@ -1022,7 +1035,10 @@ const infoLabels = () =>
         loading: "Reading EXIF…",
         empty: "No EXIF metadata found",
         wb: "White Balance",
+        wbPrefix: "WB",
+        whiteBalanceModes: {},
         metering: "Metering",
+        meteringModes: {},
         colorSpace: "Color Space",
         software: "Software",
         mapHint: "Open in Maps",
@@ -1233,12 +1249,19 @@ const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
     };
   }
 
+  const whiteBalanceText = real.whiteBalance
+    ? labels.whiteBalanceModes[real.whiteBalance] || real.whiteBalance
+    : "";
+  const meteringModeText = real.meteringMode
+    ? labels.meteringModes[real.meteringMode] || real.meteringMode
+    : "";
+
   const techBadges = [
-    real.whiteBalance
-      ? `<span class="pswp-info-tag" title="${escapeHtml(labels.wb)}">WB · ${escapeHtml(real.whiteBalance)}</span>`
+    whiteBalanceText
+      ? `<span class="pswp-info-tag" title="${escapeHtml(labels.wb)}">${escapeHtml(labels.wbPrefix)} · ${escapeHtml(whiteBalanceText)}</span>`
       : "",
-    real.meteringMode
-      ? `<span class="pswp-info-tag" title="${escapeHtml(labels.metering)}">${escapeHtml(real.meteringMode)}</span>`
+    meteringModeText
+      ? `<span class="pswp-info-tag" title="${escapeHtml(labels.metering)}">${escapeHtml(meteringModeText)}</span>`
       : "",
   ]
     .filter(Boolean)

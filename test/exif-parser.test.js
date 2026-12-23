@@ -333,6 +333,9 @@ describe("PhotoSwipe EXIF Parser & Info Panel", () => {
     assert.ok(initJs.includes('lightbox.on("bgClickAction"'));
     assert.ok(initJs.includes('lightbox.on("imageClickAction"'));
     assert.ok(initJs.includes('lightbox.on("tapAction"'));
+    assert.ok(initJs.includes('wbPrefix: "白平衡"'));
+    assert.ok(initJs.includes('Auto: "自动"'));
+    assert.ok(initJs.includes('"Multi-segment": "多区测光"'));
 
     const pswpCss = fs.readFileSync(
       path.join(ROOT_DIR, "assets/vendor/photoswipe/photoswipe.css"),
