@@ -505,4 +505,83 @@ describe("PhotoSwipe EXIF Parser & Info Panel", () => {
       assert.equal(res.exif.lens, expected);
     }
   });
+
+  it("prefers JPEG SOF dimensions (respecting Orientation) over bogus EXIF PixelXDimension/PixelYDimension", async () => {
+    const modUrl = pathToFileURL(
+      path.join(ROOT_DIR, "assets/vendor/photoswipe/exif-parser.esm.js"),
+    ).href;
+    const { parseExifFromArrayBuffer } = await import(modUrl);
+
+    const buildTiffWithDims = (exifW, exifH, orientation) => {
+      const buf = new ArrayBuffer(128);
+      const view = new DataView(buf);
+      view.setUint16(0, 0x4949, false);
+      view.setUint16(2, 42, true);
+      view.setUint32(4, 8, true);
+      // IFD0 at 8: Orientation (0x0112) + ExifIFD (0x8769)
+      view.setUint16(8, 2, true);
+      view.setUint16(10, 0x0112, true);
+      view.setUint16(12, 3, true);
+      view.setUint32(14, 1, true);
+      view.setUint16(18, orientation, true);
+      view.setUint16(22, 0x8769, true);
+      view.setUint16(24, 4, true);
+      view.setUint32(26, 1, true);
+      view.setUint32(30, 40, true);
+      // ExifIFD at 40: ISO (0x8827) + PixelXDimension (0xa002) + PixelYDimension (0xa003)
+      view.setUint16(40, 3, true);
+      view.setUint16(42, 0x8827, true);
+      view.setUint16(44, 3, true);
+      view.setUint32(46, 1, true);
+      view.setUint16(50, 200, true);
+      view.setUint16(54, 0xa002, true);
+      view.setUint16(56, 4, true);
+      view.setUint32(58, 1, true);
+      view.setUint32(62, exifW, true);
+      view.setUint16(66, 0xa003, true);
+      view.setUint16(68, 4, true);
+      view.setUint32(70, 1, true);
+      view.setUint32(74, exifH, true);
+      return buf;
+    };
+
+    const wrapWithSof0 = (tiffBuf, sofW, sofH) => {
+      const app1 = new Uint8Array(wrapInJpegApp1(new Uint8Array(tiffBuf)));
+      // Strip trailing EOI (2 bytes), append SOF0 (11 bytes), then EOI (2 bytes)
+      const out = new Uint8Array(app1.length - 2 + 11 + 2);
+      out.set(app1.subarray(0, app1.length - 2), 0);
+      const sofOff = app1.length - 2;
+      const view = new DataView(out.buffer);
+      view.setUint16(sofOff, 0xffc0, false);
+      view.setUint16(sofOff + 2, 9, false);
+      out[sofOff + 4] = 8;
+      view.setUint16(sofOff + 5, sofH, false);
+      view.setUint16(sofOff + 7, sofW, false);
+      out[sofOff + 9] = 3;
+      view.setUint16(sofOff + 11, 0xffd9, false);
+      return out.buffer;
+    };
+
+    const normal = parseExifFromArrayBuffer(
+      wrapWithSof0(buildTiffWithDims(1, 1, 1), 1920, 1280),
+    );
+    assert.equal(normal.width, 1920);
+    assert.equal(normal.height, 1280);
+    assert.equal(normal.exif.exifWidth, 1920);
+    assert.equal(normal.exif.exifHeight, 1280);
+
+    const rotated = parseExifFromArrayBuffer(
+      wrapWithSof0(buildTiffWithDims(1, 1, 6), 1920, 1280),
+    );
+    assert.equal(rotated.width, 1280);
+    assert.equal(rotated.height, 1920);
+    assert.equal(rotated.exif.exifWidth, 1280);
+    assert.equal(rotated.exif.exifHeight, 1920);
+
+    const initJs = fs.readFileSync(
+      path.join(ROOT_DIR, "assets/vendor/photoswipe/photoswipe-init.js"),
+      "utf8",
+    );
+    assert.ok(initJs.includes("ctx.width || (parsed && parsed.width) || real.exifWidth"));
+  });
 });

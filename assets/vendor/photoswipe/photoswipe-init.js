@@ -1219,8 +1219,8 @@ const buildInfoPanelHtml = (ctx, parsed, isLoading) => {
   const shutterSpeed = real.shutterSpeed || fallback.shutterSpeed || "";
   const dateStr = formatCaptureDate(real.dateTimeOriginal);
 
-  const width = real.exifWidth || ctx.width || 0;
-  const height = real.exifHeight || ctx.height || 0;
+  const width = ctx.width || (parsed && parsed.width) || real.exifWidth || 0;
+  const height = ctx.height || (parsed && parsed.height) || real.exifHeight || 0;
   const mp = formatMegapixels(width, height);
   const dimensions = width && height ? `${width} × ${height}` : "";
   const fileSize = formatFileSize(parsed && parsed.fileSize);

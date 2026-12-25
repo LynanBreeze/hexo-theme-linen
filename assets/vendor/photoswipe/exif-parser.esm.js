@@ -391,6 +391,7 @@ const parseTiffBuffer = (view, tiffStart) => {
   const software =
     typeof ifd0[0x0131] === "string" ? ifd0[0x0131].trim() : "";
 
+  const orientation = Number(ifd0[0x0112]) || 1;
   const exifWidth = Number(exifIfd[0xa002]) || 0;
   const exifHeight = Number(exifIfd[0xa003]) || 0;
 
@@ -431,6 +432,7 @@ const parseTiffBuffer = (view, tiffStart) => {
     exposureProgram,
     colorSpace,
     software,
+    orientation,
     exifWidth,
     exifHeight,
     gps,
@@ -439,11 +441,13 @@ const parseTiffBuffer = (view, tiffStart) => {
 
 const inspectJpeg = (view) => {
   if (view.byteLength < 4 || view.getUint16(0, false) !== 0xffd8) {
-    return { tiffOffset: -1, isHdr: false };
+    return { tiffOffset: -1, isHdr: false, width: 0, height: 0 };
   }
   let offset = 2;
   let tiffOffset = -1;
   let isHdr = false;
+  let width = 0;
+  let height = 0;
   while (offset + 4 <= view.byteLength) {
     if (view.getUint8(offset) !== 0xff) break;
     while (offset < view.byteLength && view.getUint8(offset) === 0xff) {
@@ -486,10 +490,21 @@ const inspectJpeg = (view) => {
           isHdr = true;
         }
       }
+    } else if (
+      width === 0 &&
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      marker !== 0xc4 &&
+      marker !== 0xc8 &&
+      marker !== 0xcc &&
+      offset + 7 <= segEnd
+    ) {
+      height = view.getUint16(offset + 3, false);
+      width = view.getUint16(offset + 5, false);
     }
     offset += segLen;
   }
-  return { tiffOffset, isHdr };
+  return { tiffOffset, isHdr, width, height };
 };
 
 const inspectWebp = (view) => {
@@ -797,11 +812,22 @@ export const parseExifFromArrayBuffer = (buffer, meta = {}) => {
   const exif =
     inspected.tiffOffset >= 0 ? parseTiffBuffer(view, inspected.tiffOffset) : null;
   const isHdr = Boolean(inspected.isHdr);
+  let width = inspected.width || 0;
+  let height = inspected.height || 0;
+  if (exif && exif.orientation >= 5 && exif.orientation <= 8 && width > 0 && height > 0) {
+    [width, height] = [height, width];
+  }
+  if (exif && width > 0 && height > 0) {
+    exif.exifWidth = width;
+    exif.exifHeight = height;
+  }
   return {
     format,
     fileSize: meta.fileSize || 0,
     isHdr,
     hdr: isHdr ? "HDR" : "",
+    width,
+    height,
     exif,
   };
 };
