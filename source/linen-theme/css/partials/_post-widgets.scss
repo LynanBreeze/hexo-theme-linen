@@ -673,33 +673,59 @@ html[lang^="zh"] {
     font-size: 1.05em;
     font-weight: 700;
     color: $darkText;
-    margin-bottom: 0.5em;
+    margin-bottom: 0.65em;
   }
-  .sponsor-item:not(:last-child) {
-    margin-bottom: 0.45em;
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .sponsor-item {
+    position: relative;
+    padding-left: 1em;
+    line-height: 1.6;
+    &::before {
+      content: "";
+      position: absolute;
+      left: 0.15em;
+      top: 0.68em;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background-color: $borderStrong;
+    }
+    &:not(:last-child) {
+      margin-bottom: 0.6em;
+    }
+    &:has(.sponsor-message):not(:last-child) {
+      margin-bottom: 0.85em;
+    }
   }
   .sponsor-name {
-    font-size: 1em;
+    font-size: 0.95em;
+    font-weight: 500;
     color: $darkText;
-    margin-bottom: 0.5em;
   }
   .sponsor-amount {
-    margin-left: 4px;
+    margin-left: 0.35em;
     font-size: 0.9em;
     color: $grayerText;
   }
   .sponsor-date {
-    margin-left: 4px;
+    margin-left: 0.5em;
     font-size: 0.8em;
     color: $moreGrayText;
   }
   .sponsor-message {
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
     margin-top: 0.35em;
-    padding: 0.4em 0.75em;
+    padding: 0.35em 0.7em;
     border-left: 2px solid $borderColor;
     background-color: $surface;
     border-radius: 0 $radiusMd $radiusMd 0;
-    font-size: 0.875em;
+    font-size: 0.86em;
     line-height: 1.55;
     color: $grayerText;
     white-space: pre-wrap;
