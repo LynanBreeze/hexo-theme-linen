@@ -305,6 +305,24 @@ function replaceBalancedSpanByClass(html, classRe, replacer) {
   return cursor === 0 ? html : result + html.slice(cursor);
 }
 
+function expandCommentedTextForRss(html) {
+  if (!html || !html.includes("commented-text")) return html;
+  return replaceBalancedSpanByClass(
+    html,
+    /\bclass=["'][^"']*\bcommented-text\b[^"']*["']/i,
+    (block) => {
+      const openTagEnd = block.indexOf(">");
+      const closeTagStart = block.lastIndexOf("</span>");
+      if (openTagEnd === -1 || closeTagStart <= openTagEnd) return block;
+      const innerHtml = block.slice(openTagEnd + 1, closeTagStart);
+      const rawComment = decodeHtmlAttribute(getAttribute(block, "data-comment"));
+      const trimmedComment = rawComment.trim();
+      if (!trimmedComment) return innerHtml;
+      return `${innerHtml}（${escape(trimmedComment)}）`;
+    },
+  );
+}
+
 function unwrapLazyloadWrappers(html, replacements) {
   if (!html || !html.includes("lazyload-outer-wrap")) return html;
   return replaceBalancedSpanByClass(
@@ -380,6 +398,7 @@ function sanitizeHtmlForRss(html, siteUrl, root, configUrl, postUrl, replacement
     );
   out = replaceLivePhotoIframes(out, configUrl || siteUrl, replacements);
   out = replaceSharedLinkCards(out, configUrl || siteUrl);
+  out = expandCommentedTextForRss(out);
   out = out.replace(/<iframe[\s\S]*?<\/iframe>/gi, "");
   out = replaceBalancedSpanByClass(
     out,

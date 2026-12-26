@@ -171,3 +171,12 @@
 .image-grid.switcher .image-grid-switcher-controls {
   display: none !important;
 }
+#page-content .commented-text[data-comment] {
+  cursor: text;
+}
+#page-content .commented-text[data-comment]::after {
+  content: "（" attr(data-comment) "）";
+  font-size: 0.88em;
+  color: var(--linen-ink-muted, #646059);
+  margin-left: 0.15em;
+}

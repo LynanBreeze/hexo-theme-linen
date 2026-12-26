@@ -444,4 +444,34 @@ describe("scripts/rss.js", () => {
       "Shared link cards should be simplified for RSS readers",
     );
   });
+
+  it("expands customComments (.commented-text) inline with parentheses in RSS output", () => {
+    const hexo = createMockHexo({
+      config: { url: "https://example.com", root: "/" },
+      themeConfig: { feed: { limit: 10 } },
+    });
+    loadHexoScript("scripts/rss.js", hexo);
+
+    const post = {
+      title: "Commented Post",
+      path: "2026/06/commented-post/",
+      date: new Date("2026-06-01T12:00:00Z"),
+      content: [
+        '<p>Here is <span class="commented-text" data-comment="Theme &quot;Linen&quot; &lt;tag&gt;"><strong>Linen</strong></span> and ',
+        '<span class="commented-text" data-comment="   ">empty</span>.</p>',
+      ].join(""),
+    };
+
+    const out = hexo._generators.rss({
+      posts: { sort: () => ({ toArray: () => [post] }) },
+    });
+
+    assert.ok(
+      out.data.includes(
+        "<p>Here is <strong>Linen</strong>（Theme &quot;Linen&quot; &lt;tag&gt;） and empty.</p>",
+      ),
+      "RSS should place escaped comment text in parentheses after quoted content",
+    );
+    assert.ok(!out.data.includes("commented-text"));
+  });
 });
