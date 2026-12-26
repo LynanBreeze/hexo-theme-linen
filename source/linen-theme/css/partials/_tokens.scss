@@ -72,10 +72,7 @@ $font-version: "__LINEN_FONT_VERSION__";
     local("Source Serif 4 Bold"),
     local("SourceSerif4-Bold"),
     local("Source Serif Pro Bold"),
-    local("Georgia-Bold"),
-    local("Georgia Bold"),
-    local("TimesNewRomanPS-BoldMT"),
-    local("Times New Roman Bold");
+    url("../fonts/SourceSerif4-Bold.ttf.woff2?v=#{$font-version}") format("woff2");
   font-weight: 600 900;
   font-style: normal;
   unicode-range:
