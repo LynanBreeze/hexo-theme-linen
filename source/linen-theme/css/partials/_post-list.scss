@@ -409,7 +409,7 @@
       .title {
         flex: 1 1 auto;
         text-align: center;
-        font-weight: 600;
+        font-weight: 700;
         font-size: 15px;
         color: $darkText;
       }
@@ -428,7 +428,7 @@
       }
       .details-link {
         font-size: 13.5px;
-        font-weight: 600;
+        font-weight: 700;
         padding: 0 $commonPadding;
         text-align: right;
         a {
@@ -452,7 +452,7 @@
       .series-year-divider {
         color: $moreGrayText;
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
         line-height: 1;
         padding: 1em $commonPadding 0.35em;
       }
@@ -472,7 +472,7 @@
           font-size: 14px;
           color: $accent;
           background-color: $accentSoft;
-          font-weight: 600;
+          font-weight: 700;
           &:hover {
             background-color: $accentSoft;
             color: $accent;

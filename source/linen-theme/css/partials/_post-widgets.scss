@@ -240,7 +240,7 @@
     color: $darkText;
     padding: 0 15px;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 700;
     &::before {
       content: "";
       display: inline-block;
@@ -290,13 +290,13 @@
         }
         &.active {
           color: $darkText;
-          font-weight: 600;
+          font-weight: 700;
         }
       }
     }
     &.active {
       .toc-item-link {
-        font-weight: 600;
+        font-weight: 700;
         color: $darkText;
         &::before {
           content: "";
@@ -365,7 +365,7 @@
     color: $darkText;
     padding: 0 15px;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 700;
     transition: color 180ms $easeOut;
     &:hover {
       color: $accent;
@@ -416,7 +416,7 @@
     .series-year-divider {
       color: $moreGrayText;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       line-height: 1;
       margin-top: 18px;
       padding: 0 15px;
@@ -437,7 +437,7 @@
         color: $accent;
       }
       &.active {
-        font-weight: 600;
+        font-weight: 700;
         color: $darkText;
         &::before {
           content: "";
@@ -583,7 +583,7 @@ html[lang^="zh"] {
   .related-posts-title {
     margin: 1.2em 0 0.85em;
     font-size: 1.05rem;
-    font-weight: 600;
+    font-weight: 700;
     color: $darkText;
   }
   .shared-link {
@@ -671,7 +671,7 @@ html[lang^="zh"] {
   padding: 0 $commonPadding;
   .sponsor-list-header {
     font-size: 1.05em;
-    font-weight: 600;
+    font-weight: 700;
     color: $darkText;
     margin-bottom: 0.5em;
   }

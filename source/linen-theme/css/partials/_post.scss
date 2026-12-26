@@ -374,7 +374,7 @@
           padding-top: 0.68em;
           padding-bottom: 0.68em;
           font-size: 0.82em;
-          font-weight: 600;
+          font-weight: 700;
           letter-spacing: 0.08em;
           color: $moreGrayText;
           border-bottom: 1px solid $borderColor;
@@ -924,7 +924,7 @@
       @include defaultFont;
       padding: 0.68em 0.75em;
       font-size: 0.85em;
-      font-weight: 600;
+      font-weight: 700;
       letter-spacing: 0.04em;
       color: $grayerText;
       border-bottom: 1px solid $borderColor;
@@ -1571,7 +1571,7 @@
     flex-shrink: 0;
     font-family: $linkFontFamily;
     font-size: 11.5px;
-    font-weight: 600;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: $accent;
     line-height: 23px;
